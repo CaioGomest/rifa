@@ -1,0 +1,157 @@
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 20px;
+    cursor: pointer;
+  }
+  
+  .toggle-switch input[type="checkbox"] {
+    display: none;
+  }
+  
+  .toggle-switch-background {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #ddd;
+    border-radius: 20px;
+    box-shadow: inset 0 0 0 2px #ccc;
+    transition: background-color 0.3s ease-in-out;
+  }
+  
+  .toggle-switch-handle {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    background-color: #fff;
+    border-radius: 50%;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    transition: transform 0.3s ease-in-out;
+  }
+  
+  .toggle-switch::before {
+    content: "";
+    position: absolute;
+    top: -25px;
+    right: -35px;
+    font-size: 12px;
+    font-weight: bold;
+    color: #aaa;
+    text-shadow: 1px 1px #fff;
+    transition: color 0.3s ease-in-out;
+  }
+  
+  .toggle-switch input[type="checkbox"]:checked + .toggle-switch-handle {
+    transform: translateX(45px);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2), 0 0 0 3px #05c46b;
+  }
+  
+  .toggle-switch input[type="checkbox"]:checked + .toggle-switch-background {
+    background-color: #7e3af2;
+    box-shadow: inset 0 0 0 2px #6c2bd9;
+  }
+  
+  .toggle-switch input[type="checkbox"]:checked + .toggle-switch:before {
+    content: "On";
+    color: #05c46b;
+    right: -15px;
+  }
+  
+  .toggle-switch input[type="checkbox"]:checked + .toggle-switch-background .toggle-switch-handle {
+    transform: translateX(20px);
+  }
+  
+  @keyframes breathing {
+    0% {
+      filter: drop-shadow(0 0 2px rgba(253, 224, 71, 0.3));
+    }
+    50% {
+      filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.6));
+    }
+    100% {
+      filter: drop-shadow(0 0 2px rgba(253, 224, 71, 0.3));
+    }
+  }
+  canvas a{
+    background-color: #ff0080!important;
+  }
+  
+  .dark .fa-moon {
+    animation: breathing 3s ease-in-out infinite;
+  }
+
+  /* Estilos para os pacotes de roleta */
+  .pacote-roleta-card {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .pacote-roleta-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(34, 197, 94, 0.1), transparent);
+    transition: left 0.5s;
+  }
+
+  .pacote-roleta-card:hover::before {
+    left: 100%;
+  }
+
+  .quantidade-rapida-btn.active {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: white;
+    border-color: #10b981;
+    transform: scale(1.05);
+  }
+
+  /* Animação para o badge "Mais Popular" */
+  @keyframes pulse-popular {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.05);
+    }
+  }
+
+  .badge-popular {
+    animation: pulse-popular 2s ease-in-out infinite;
+  }
+
+  /* Responsividade melhorada para mobile */
+  @media (max-width: 768px) {
+    .pacote-roleta-grid {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+    
+    .quantidade-rapida-container {
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    
+    .quantidade-rapida-btn {
+      width: 100%;
+      max-width: 200px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .pacote-roleta-header h3 {
+      font-size: 1.5rem;
+    }
+    
+    .pacote-roleta-card {
+      padding: 1rem;
+    }
+  }
+  

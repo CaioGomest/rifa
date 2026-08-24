@@ -1,0 +1,64 @@
+# Configurações de segurança para área de afiliados
+
+# Proteção contra acesso direto de não-afiliados
+<Files "*.php">
+    # Todas as páginas PHP devem incluir auth_check.php
+</Files>
+
+# Evitar listagem de diretórios
+Options -Indexes
+
+# Proteção contra XSS
+Header always set X-Content-Type-Options nosniff
+Header always set X-Frame-Options DENY
+Header always set X-XSS-Protection "1; mode=block"
+
+# Cache para assets estáticos
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/jpg "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/gif "access plus 1 month"
+</IfModule>
+
+# Bloquear acesso a arquivos sensíveis
+<Files "auth_check.php">
+    Order Allow,Deny
+    Deny from all
+</Files>
+
+<Files "*.log">
+    Order Allow,Deny
+    Deny from all
+</Files>
+
+<Files "config.php">
+    Order Allow,Deny
+    Deny from all
+</Files>
+
+
+
+# -------------------------------------------------------
+# REMOVER .php E INDEX DA URL (sem afetar AJAX ou POST)
+# -------------------------------------------------------
+
+# Redirecionar apenas requisições GET (evita quebrar AJAX e formulários)
+RewriteCond %{REQUEST_METHOD} GET
+
+# Redirecionar URLs que terminam com .php para sem extensão
+RewriteCond %{THE_REQUEST} \s/([^.]+)\.php[\s?] [NC]
+RewriteRule ^ %1 [R=301,L]
+
+# Redirecionar URLs que terminam com /index ou /index.php para a raiz
+RewriteCond %{REQUEST_METHOD} GET
+RewriteCond %{THE_REQUEST} /index(\.php)?[\s?] [NC]
+RewriteRule ^(.*)index(\.php)?$ /$1 [R=301,L]
+
+# Reescrever URLs sem .php (funciona para todos os métodos)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^([^/]+)/?$ $1.php [L,QSA]
