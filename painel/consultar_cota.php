@@ -25,7 +25,7 @@ $campanha = $campanha[0];
                     <div class="bg-gray-100 dark:bg-[#27272A] text-gray-800 dark:text-gray-100 p-4 rounded-lg mb-6">
                         <div class="flex flex-col items-center">
                             <div class="w-full max-w-md mb-4">
-                                <img src="<?= resolveImageUrl($campanha['caminho_imagem']) ?>" alt="<?= htmlspecialchars($campanha['nome']) ?>" class="w-full h-auto rounded-lg shadow-lg">
+                                <img src="<?= obtemUrlImagem($campanha['caminho_imagem']) ?>" alt="<?= htmlspecialchars($campanha['nome']) ?>" class="w-full h-auto rounded-lg shadow-lg">
                             </div>
                             <h2 class="text-2xl font-bold mb-2">🎲 <?= htmlspecialchars($campanha['nome']) ?></h2>
                             <p class="text-gray-600 dark:text-gray-300 text-center"><?= htmlspecialchars($campanha['subtitulo'] ?? '') ?></p>

@@ -26,8 +26,8 @@ $pedidos_efetuados = 0;
 $faturamento = 0;
 
 // Buscar dados para os cards usando as funções específicas
-$total_cotas = getTotalCotas($conn, $data_inicio_completa, $data_fim_completa, $campanha, $status, $metodo);
-$novos_clientes = getNovosClientes($conn, $data_inicio_completa, $data_fim_completa, $campanha, $status, $metodo);
+$total_cotas = obtemTotalCotas($conn, $data_inicio_completa, $data_fim_completa, $campanha, $status, $metodo);
+$novos_clientes = obtemNovosClientes($conn, $data_inicio_completa, $data_fim_completa, $campanha, $status, $metodo);
 
 //paginador
 $limite     = 20;

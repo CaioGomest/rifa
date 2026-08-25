@@ -1,15 +1,7 @@
 <?php
 require("header.php");
 require("../functions/functions_afiliados.php");
-// require("../functions/functions_pedidos.php");
 
-
-// Verificar se o usuário está logado e é um afiliado
-if (!isset($_SESSION['usuario']) || $_SESSION['usuario']['usuario_tipo'] != 2) {
-    $_SESSION['erro'] = "Acesso não autorizado.";
-    header("Location: index.php");
-    exit;
-}
 $usuario_id = intval($_SESSION['usuario']['usuario_id']);
 
 // Tratamento de erros para a consulta principal
@@ -62,62 +54,9 @@ try {
     if ($comissoes === false) {
         throw new Exception("Erro ao buscar comissões");
     }
-
-    // Calcular totais por status
-    $totais = [
-        'pendente' => ['valor' => 0, 'count' => 0],
-        'pago' => ['valor' => 0, 'count' => 0],
-        'cancelado' => ['valor' => 0, 'count' => 0]
-    ];
-
-    foreach ($comissoes as $comissao) {
-        switch ($comissao['status']) {
-            case 0: // Pendente
-                $totais['pendente']['valor'] += floatval($comissao['valor_comissao']);
-                $totais['pendente']['count']++;
-                break;
-            case 1: // Pago
-                $totais['pago']['valor'] += floatval($comissao['valor_comissao']);
-                $totais['pago']['count']++;
-                break;
-            case 2: // Cancelado
-                $totais['cancelado']['valor'] += floatval($comissao['valor_comissao']);
-                $totais['cancelado']['count']++;
-                break;
-        }
-    }
 } catch (Exception $e) {
     $comissoes = [];
-    $totais = [
-        'pendente' => ['valor' => 0, 'count' => 0],
-        'pago' => ['valor' => 0, 'count' => 0],
-        'cancelado' => ['valor' => 0, 'count' => 0]
-    ];
     $_SESSION['erro'] = "Erro ao carregar comissões: " . $e->getMessage();
-}
-
-// Buscar pagamentos com tratamento de erros
-try {
-    $sql_pagamentos = "SELECT * FROM pagamentos_afiliados WHERE afiliado_id = ? ORDER BY data_pagamento DESC";
-    $stmt = $conn->prepare($sql_pagamentos);
-    if (!$stmt) {
-        throw new Exception("Erro ao preparar consulta de pagamentos: " . $conn->error);
-    }
-
-    $stmt->bind_param("i", $usuario_id);
-    if (!$stmt->execute()) {
-        throw new Exception("Erro ao executar consulta de pagamentos: " . $stmt->error);
-    }
-
-    $result_pagamentos = $stmt->get_result();
-    if (!$result_pagamentos) {
-        throw new Exception("Erro ao obter resultado dos pagamentos: " . $stmt->error);
-    }
-
-    $pagamentos = $result_pagamentos->fetch_all(MYSQLI_ASSOC);
-} catch (Exception $e) {
-    $pagamentos = [];
-    $_SESSION['erro'] = "Erro ao carregar pagamentos: " . $e->getMessage();
 }
 
 // Função auxiliar para formatação segura de números
@@ -184,20 +123,6 @@ if ($total_vendas > 0 && isset($afiliado['porcentagem_comissao'])) {
     $total_comissoes = ($total_vendas * ($porcentagem / 100));
 }
 
-// Função para obter o status formatado
-function getStatusClass($status)
-{
-    switch ($status) {
-        case 'pendente':
-            return 'bg-yellow-100 text-yellow-800';
-        case 'confirmado':
-            return 'bg-green-100 text-green-800';
-        case 'rejeitado':
-            return 'bg-red-100 text-red-800';
-        default:
-            return 'bg-gray-100 text-gray-800';
-    }
-}
 ?>
 
 <!DOCTYPE html>
@@ -261,57 +186,6 @@ function getStatusClass($status)
                     <p class="text-2xl font-bold"><?= number_format($afiliado['porcentagem_comissao'], 2) ?>%</p>
                 </div>
             </div>
-            <!-- Status das Comissões -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
-                <!-- <div class="bg-blue-50 dark:bg-blue-900 p-6 rounded-lg shadow-md">
-                    <h3 class="text-lg font-semibold mb-2 text-blue-800 dark:text-blue-200">Valor Já Pago</h3>
-                    <div class="flex justify-between items-center">
-                        <p class="text-2xl font-bold text-blue-800 dark:text-blue-200">
-                            R$ <?= formatarNumero($totais['pago']['valor']) ?>
-                        </p>
-                        <span class="text-sm text-blue-600 dark:text-blue-400">
-                            <?= $totais['pago']['count'] ?> pedidos pagos
-                        </span>
-                    </div>
-                </div> -->
-
-                <!-- <div class="bg-green-50 dark:bg-green-900 p-6 rounded-lg shadow-md">
-                    <h3 class="text-lg font-semibold mb-2 text-green-800 dark:text-green-200">Comissões Pagas</h3>
-                    <div class="flex justify-between items-center">
-                        <p class="text-2xl font-bold text-green-800 dark:text-green-200">
-                            R$ <?= number_format($totais['pago']['valor'], 2, ',', '.') ?>
-                        </p>
-                        <span class="text-sm text-green-600 dark:text-green-400">
-                            <?= $totais['pago']['count'] ?> pedidos
-                        </span>
-                    </div>
-                </div>
-
-                <div class="bg-yellow-50 dark:bg-yellow-900 p-6 rounded-lg shadow-md">
-                    <h3 class="text-lg font-semibold mb-2 text-yellow-800 dark:text-yellow-200">Comissões Pendentes</h3>
-                    <div class="flex justify-between items-center">
-                        <p class="text-2xl font-bold text-yellow-800 dark:text-yellow-200">
-                            R$ <?= number_format($totais['pendente']['valor'], 2, ',', '.') ?>
-                        </p>
-                        <span class="text-sm text-yellow-600 dark:text-yellow-400">
-                            <?= $totais['pendente']['count'] ?> pedidos
-                        </span>
-                    </div>
-                </div>
-
-                <div class="bg-red-50 dark:bg-red-900 p-6 rounded-lg shadow-md">
-                    <h3 class="text-lg font-semibold mb-2 text-red-800 dark:text-red-200">Comissões Canceladas</h3>
-                    <div class="flex justify-between items-center">
-                        <p class="text-2xl font-bold text-red-800 dark:text-red-200">
-                            R$ <?= number_format($totais['cancelado']['valor'], 2, ',', '.') ?>
-                        </p>
-                        <span class="text-sm text-red-600 dark:text-red-400">
-                            <?= $totais['cancelado']['count'] ?> pedidos
-                        </span>
-                    </div>
-                </div> -->
-            </div>
-
             <!-- Filtros -->
             <div class="bg-white dark:bg-[#27272A] p-4 rounded-lg shadow-md mb-6">
                 <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -395,70 +269,8 @@ function getStatusClass($status)
                 </table>
             </div>
 
-            <!-- Histórico de Pagamentos -->
-            <!-- <div class="bg-white dark:bg-[#27272A] p-4 rounded-lg shadow-md overflow-x-auto mb-6">
-                <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-lg font-semibold">Histórico de Pagamentos</h2>
-                    <?php if ($afiliado['total_comissoes'] > 0): ?>
-                        <button onclick="abrirModalPagamento()"
-                            class="bg-purple-600 text-white px-4 py-2 rounded-md hover:bg-purple-500">
-                            Solicitar Pagamento
-                        </button>
-                    <?php endif; ?>
-                </div>
-                <table class="w-full">
-                    <thead class="bg-gray-50 dark:bg-[#3F3F46]">
-                        <tr>
-                            <th class="p-2 text-left">Data</th>
-                            <th class="p-2 text-right">Valor Pago</th>
-                            <th class="p-2 text-center">Status</th>
-                            <th class="p-2 text-left">Observações</th>
-                            <th class="p-2 text-center">Comprovante</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (!empty($pagamentos)): ?>
-                            <?php foreach ($pagamentos as $pagamento): ?>
-                                <tr class="border-t border-gray-200 dark:border-gray-700">
-                                    <td class="p-2"><?= date('d/m/Y H:i', strtotime($pagamento['data_pagamento'])) ?></td>
-                                    <td class="p-2 text-right">R$ <?= formatarNumero($pagamento['valor_pago']) ?></td>
-                                    <td class="p-2 text-center">
-                                        <span
-                                            class="px-2 py-1 rounded-full text-xs <?= getStatusClass($pagamento['status']) ?>">
-                                            <?= ucfirst(escaparString($pagamento['status'])) ?>
-                                        </span>
-                                    </td>
-                                    <td class="p-2"><?= escaparString($pagamento['observacoes']) ?></td>
-                                    <td class="p-2 text-center">
-                                        <?php if (!empty($pagamento['comprovante_path'])): ?>
-                                            <a href="<?= escaparString($pagamento['comprovante_path']) ?>" target="_blank"
-                                                class="text-purple-600 hover:text-purple-800">
-                                                Ver Comprovante
-                                            </a>
-                                        <?php else: ?>
-                                            -
-                                        <?php endif; ?>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <tr>
-                                <td colspan="5" class="p-4 text-center">Nenhum pagamento registrado.</td>
-                            </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div> -->
         </main>
     </div>
-
-    <!-- Modal de Pagamento -->
-    <script>
-        function abrirModalPagamento() {
-            // Implementar lógica do modal de pagamento
-            alert('Funcionalidade em desenvolvimento');
-        }
-    </script>
 </body>
 
 </html>

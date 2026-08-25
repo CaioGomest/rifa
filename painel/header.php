@@ -17,51 +17,8 @@ require __DIR__ . '/includes/url_helpers.php'; // Helper para URLs de imagens
 
 $config = listaInformacoes($conn);
 
-if (session_status() == PHP_SESSION_NONE) {
-    session_start();
-}
-
-// Verificar se o usuário está logado
-if (!isset($_SESSION['usuario'])) {
-    header("Location: ../login.php");
-    exit;
-}
-
-// Verificar se é admin (tipo 1)
-if ($_SESSION['usuario']['usuario_tipo'] != 1) {
-    header("Location: ../afiliados/index.php"); // Redireciona afiliados para sua área
-    exit;
-}
-
-// Lista de páginas restritas apenas para administradores
-$admin_pages = [
-    'index.php',
-    'campanhas.php',
-    'campanha.php',
-    'pedidos.php',
-    'pedido.php',
-    'clientes.php',
-    'cliente.php',
-    'usuarios.php',
-    'usuario.php',
-    'relatorios.php',
-    'configuracoes.php'
-];
-
-// Lista de páginas restritas apenas para afiliados
-$affiliate_pages = [
-    'afiliados.php',
-    'configuracoes_afiliado.php'
-];
-
-// pega o nome do arquivo atual
-$current_page = basename($_SERVER['PHP_SELF']);
-
-// Verificar permissões - só admins podem acessar o painel
-if ($_SESSION['usuario']['usuario_tipo'] != 1) { // Não é admin
-    redirectToCorrectSubdomain('afiliado', '');
-    exit;
-}
+// Verificar login e permissão de admin (guard único, compartilhado com sidebar.php)
+require_once __DIR__ . '/auth_check.php';
 
 $current_page = basename($_SERVER['PHP_SELF'], '.php');
 $page_title = '';
@@ -109,7 +66,6 @@ switch ($current_page) {
         $page_title = 'Dashboard';
 }
 
-$config = listaInformacoes($conn);
 $isDarkMode = $config['tema'] == 'escuro';
 
 ?>
@@ -120,7 +76,7 @@ $isDarkMode = $config['tema'] == 'escuro';
 <head>
     <title><?= $page_title . ' - ' . $config['titulo']; ?></title>
     <meta charset="UTF-8">
-    <link rel="icon" type="image/png" href="<?php echo resolveImageUrl($config['logo']); ?>">
+    <link rel="icon" type="image/png" href="<?php echo obtemUrlImagem($config['logo']); ?>">
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <script>
@@ -128,9 +84,9 @@ $isDarkMode = $config['tema'] == 'escuro';
         // Define o tema do banco para o gerenciador
         window.themeFromBank = '<?php echo $config['tema']; ?>';
     </script>
-    <script src="<?php echo resolveImageUrl('assets/js/theme-manager.js'); ?>"></script>
+    <script src="<?php echo obtemUrlImagem('assets/js/theme-manager.js'); ?>"></script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="<?php echo resolveImageUrl('assets/css/dark-theme.css'); ?>">
+    <link rel="stylesheet" href="<?php echo obtemUrlImagem('assets/css/dark-theme.css'); ?>">
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -141,7 +97,7 @@ $isDarkMode = $config['tema'] == 'escuro';
     </script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <link rel="stylesheet" href="<?php echo resolveImageUrl('assets/css/index.css'); ?>">
+    <link rel="stylesheet" href="<?php echo obtemUrlImagem('assets/css/index.css'); ?>">
 </head>
 
 <body class="bg-gray-100 dark:bg-[#18181B] text-gray-900 dark:text-gray-100">
@@ -177,13 +133,6 @@ $isDarkMode = $config['tema'] == 'escuro';
             </h1>
         </div>
         <div class="flex items-center space-x-4">
-            <!-- Botão Dark Mode -->
-            <!-- <button onclick="mudarModo()" class="text-white hover:text-green-500 p-2 rounded-full" title="Alternar Modo Escuro"> -->
-            <!-- <i class="fas fa-moon dark:text-yellow-300 text-gray-600 text-xl"></i> -->
-            <!-- <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                </svg> -->
-            </button>
             <div class="flex items-center space-x-2">
                 <span class="hidden md:inline text-sm font-medium text-gray-700 dark:text-gray-300">
                     <?= htmlspecialchars($_SESSION['usuario']['usuario_tipo'] == 2 ? 'Afiliado' : 'Admin') ?>
@@ -193,7 +142,7 @@ $isDarkMode = $config['tema'] == 'escuro';
                 </span>
                 <?php
                 if (!empty($_SESSION['usuario']['usuario_avatar'])): ?>
-                    <img src="<?php echo resolveImageUrl($_SESSION['usuario']['usuario_avatar']); ?>" alt="Foto do usuário"
+                    <img src="<?php echo obtemUrlImagem($_SESSION['usuario']['usuario_avatar']); ?>" alt="Foto do usuário"
                         class="w-8 h-8 rounded-full object-cover border-2 border-purple-600"
                         onerror="this.src='../<?= htmlspecialchars($_SESSION['usuario']['usuario_avatar']) ?>'; this.onerror=null;">
                 <?php else: ?>
@@ -236,8 +185,6 @@ $isDarkMode = $config['tema'] == 'escuro';
         habilitaCampo('habilitar_mercadopago', 'mercadopago_token_acesso');
         habilitaCampo('habilitar_pay2m', 'pay2m_client_key');
         habilitaCampo('habilitar_pay2m', 'pay2m_client_secret');
-        habilitaCampo('habilitar_paggue', 'paggue_client_key');
-        habilitaCampo('habilitar_paggue', 'paggue_client_secret');
         habilitaCampo('habilitar_efipay', 'efipay_campos');
         habilitaCampo('habilitar_split_efipay', 'efipay_split_configuracao');
 

@@ -13,7 +13,7 @@ $usuario_id = $_SESSION['usuario']['usuario_id'];
 $afiliado = listaAfiliados($conn, $usuario_id);
 $comissoes = listaComissao($conn, $usuario_id);
 $pagamentos = listarPagamentos($conn, $usuario_id);
-$totais_pagamentos = getTotalPagamentos($conn, $usuario_id);
+$totais_pagamentos = obtemTotalPagamentos($conn, $usuario_id);
 ?>
 
             <!-- Histórico de Pagamentos -->

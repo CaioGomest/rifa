@@ -1,17 +1,4 @@
 <?php
-session_start();
-
-// Limpa todas as variáveis da sessão
-session_unset();
-
-// Destrói a sessão
-session_destroy();
-
-// Redireciona para a página inicial
-header('Location: index.php');
-exit;
-
-
-
-
-
+// Idêntico ao logout do painel — o redirect é relativo à URL do navegador,
+// então funciona corretamente também a partir de afiliados/.
+require __DIR__ . '/../painel/logout.php';

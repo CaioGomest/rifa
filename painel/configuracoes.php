@@ -9,26 +9,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $logo = isset($_FILES['logo']) ? $_FILES['logo'] : null;
     $logo_path = isset($_POST['logo_atual']) ? $_POST['logo_atual'] : '';
 
+    // CORRIGIDO (2026-08-24): logo/login_image/certificado não tinham whitelist de
+    // extensão — o nome enviado era usado como veio, permitindo salvar um .php como
+    // se fosse imagem. Ver achado em documentacao/PLANO_REFATORACAO_V2.md.
     if ($logo && $logo['error'] === UPLOAD_ERR_OK) {
-        $upload_dir = '../assets/imgs/';
-        
-        // Cria o diretório se não existir
-        if (!file_exists($upload_dir)) {
-            mkdir($upload_dir, 0777, true);
-        }
-
-        // Gera um nome único para o arquivo
         $ext = strtolower(pathinfo($logo['name'], PATHINFO_EXTENSION));
-        $novo_nome = uniqid('logo_') . '.' . $ext;
-        $caminho_completo = $upload_dir . $novo_nome;
+        if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif']) && @getimagesize($logo['tmp_name']) !== false) {
+            $upload_dir = '../assets/imgs/';
 
-        // Move o arquivo para o diretório de uploads
-        if (move_uploaded_file($logo['tmp_name'], $caminho_completo)) {
-            // Remove a logo antiga se existir
-            if (!empty($logo_path) && file_exists('../' . $logo_path)) {
-                unlink('../' . $logo_path);
+            // Cria o diretório se não existir
+            if (!file_exists($upload_dir)) {
+                mkdir($upload_dir, 0777, true);
             }
-            $logo_path = 'assets/imgs/' . $novo_nome;
+
+            // Gera um nome único para o arquivo
+            $novo_nome = uniqid('logo_') . '.' . $ext;
+            $caminho_completo = $upload_dir . $novo_nome;
+
+            // Move o arquivo para o diretório de uploads
+            if (move_uploaded_file($logo['tmp_name'], $caminho_completo)) {
+                // Remove a logo antiga se existir
+                if (!empty($logo_path) && file_exists('../' . $logo_path)) {
+                    unlink('../' . $logo_path);
+                }
+                $logo_path = 'assets/imgs/' . $novo_nome;
+            }
         }
     }
 
@@ -37,25 +42,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $login_image_path = isset($_POST['login_image_atual']) ? $_POST['login_image_atual'] : '';
 
     if ($login_image && $login_image['error'] === UPLOAD_ERR_OK) {
-        $upload_dir = '../assets/imgs/';
-        
-        // Cria o diretório se não existir
-        if (!file_exists($upload_dir)) {
-            mkdir($upload_dir, 0777, true);
-        }
-
-        // Gera um nome único para o arquivo
         $ext = strtolower(pathinfo($login_image['name'], PATHINFO_EXTENSION));
-        $novo_nome = uniqid('login_') . '.' . $ext;
-        $caminho_completo = $upload_dir . $novo_nome;
+        if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif']) && @getimagesize($login_image['tmp_name']) !== false) {
+            $upload_dir = '../assets/imgs/';
 
-        // Move o arquivo para o diretório de uploads
-        if (move_uploaded_file($login_image['tmp_name'], $caminho_completo)) {
-            // Remove a imagem antiga se existir
-            if (!empty($login_image_path) && file_exists('../' . $login_image_path)) {
-                unlink('../' . $login_image_path);
+            // Cria o diretório se não existir
+            if (!file_exists($upload_dir)) {
+                mkdir($upload_dir, 0777, true);
             }
-            $login_image_path = 'assets/imgs/' . $novo_nome;
+
+            // Gera um nome único para o arquivo
+            $novo_nome = uniqid('login_') . '.' . $ext;
+            $caminho_completo = $upload_dir . $novo_nome;
+
+            // Move o arquivo para o diretório de uploads
+            if (move_uploaded_file($login_image['tmp_name'], $caminho_completo)) {
+                // Remove a imagem antiga se existir
+                if (!empty($login_image_path) && file_exists('../' . $login_image_path)) {
+                    unlink('../' . $login_image_path);
+                }
+                $login_image_path = 'assets/imgs/' . $novo_nome;
+            }
         }
     }
 
@@ -63,18 +70,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cert_efipay = isset($_FILES['certificado_efipay']) ? $_FILES['certificado_efipay'] : null;
     $cert_efipay_path = isset($_POST['certificado_efipay_atual']) ? $_POST['certificado_efipay_atual'] : '';
     if ($cert_efipay && $cert_efipay['error'] === UPLOAD_ERR_OK) {
-        $upload_dir = '../certificados/';
-        if (!file_exists($upload_dir)) {
-            mkdir($upload_dir, 0777, true);
-        }
         $ext = strtolower(pathinfo($cert_efipay['name'], PATHINFO_EXTENSION));
-        $novo_nome = uniqid('efipay_') . '.' . $ext;
-        $caminho_completo = $upload_dir . $novo_nome;
-        if (move_uploaded_file($cert_efipay['tmp_name'], $caminho_completo)) {
-            if (!empty($cert_efipay_path) && file_exists('../' . $cert_efipay_path)) {
-                unlink('../' . $cert_efipay_path);
+        if (in_array($ext, ['p12', 'pfx', 'pem'])) {
+            $upload_dir = '../certificados/';
+            if (!file_exists($upload_dir)) {
+                mkdir($upload_dir, 0777, true);
             }
-            $cert_efipay_path = 'certificados/' . $novo_nome;
+            $novo_nome = uniqid('efipay_') . '.' . $ext;
+            $caminho_completo = $upload_dir . $novo_nome;
+            if (move_uploaded_file($cert_efipay['tmp_name'], $caminho_completo)) {
+                if (!empty($cert_efipay_path) && file_exists('../' . $cert_efipay_path)) {
+                    unlink('../' . $cert_efipay_path);
+                }
+                $cert_efipay_path = 'certificados/' . $novo_nome;
+            }
         }
     }
 
@@ -556,58 +565,6 @@ $infos = listaInformacoes($conn);
                         <div id="integracoes" class="tab-content hidden">
                             <h2 class="text-xl font-semibold mb-4">Integrações</h2>
                             
-                            <!-- TikTok -->
-                            <!-- <div class="mb-8">
-                                <h3 class="text-lg font-medium mb-4">TikTok</h3>
-                                <div class="space-y-4">
-                                    <div>
-                                        <label class="flex items-center space-x-2">
-                                            <label class="toggle-switch">
-                                                <input type="checkbox" id="habilitar_api_tiktok" name="habilitar_api_tiktok" value="1"
-                                                    <?php echo isset($infos['habilitar_api_tiktok']) && $infos['habilitar_api_tiktok'] ? 'checked' : ''; ?>>
-                                                <div class="toggle-switch-background">
-                                                    <div class="toggle-switch-handle"></div>
-                                                </div>
-                                            </label>
-                                            <span>Habilitar API de conversão</span>
-                                        </label>
-                                        <p class="text-sm text-gray-500 mt-1">Área destinada ao gestor do tráfego para implementação da API de conversão do tiktok.</p>
-                                    </div>
-                                    <div id="token_tiktok">
-                                        <label for="token_tiktok" class="block mb-2 font-medium">Token TikTok</label>
-                                        <input type="text" id="token_tiktok" name="token_tiktok"
-                                            class="w-full bg-gray-50 text-gray-800 dark:bg-[#3F3F46] dark:text-white p-2 rounded-md border border-gray-300 dark:border-gray-600"
-                                            value="<?php echo isset($infos['token_tiktok']) ? $infos['token_tiktok'] : ''; ?>">
-                                    </div>
-                                </div>
-                            </div> -->
-
-                            <!-- Kawai -->
-                            <!-- <div class="mb-8">
-                                <h3 class="text-lg font-medium mb-4">Kawai</h3>
-                                <div class="space-y-4">
-                                    <div>
-                                        <label class="flex items-center space-x-2">
-                                            <label class="toggle-switch">
-                                                <input type="checkbox" id="habilitar_api_kawai" name="habilitar_api_kawai" value="1"
-                                                    <?php echo isset($infos['habilitar_api_kawai']) && $infos['habilitar_api_kawai'] ? 'checked' : ''; ?>>
-                                                <div class="toggle-switch-background">
-                                                    <div class="toggle-switch-handle"></div>
-                                                </div>
-                                            </label>
-                                            <span>Habilitar API de conversão</span>
-                                        </label>
-                                        <p class="text-sm text-gray-500 mt-1">Área destinada ao gestor do tráfego para implementação da API de conversão do Kawai.</p>
-                                    </div>
-                                    <div id="token_kawai">
-                                        <label for="token_kawai" class="block mb-2 font-medium">Token Kawai</label>
-                                        <input type="text" id="token_kawai" name="token_kawai"
-                                            class="w-full bg-gray-50 text-gray-800 dark:bg-[#3F3F46] dark:text-white p-2 rounded-md border border-gray-300 dark:border-gray-600"
-                                            value="<?php echo isset($infos['token_kawai']) ? $infos['token_kawai'] : ''; ?>">
-                                    </div>
-                                </div>
-                            </div> -->
-
                             <!-- Facebook -->
                             <div class="mb-8">
                                 <h3 class="text-lg font-medium mb-4">Facebook</h3>
@@ -631,32 +588,6 @@ $infos = listaInformacoes($conn);
                                         value="<?php echo isset($infos['pixel_facebook']) ? $infos['pixel_facebook'] : ''; ?>">
                                 </div>
                             </div>
-
-                            <!-- Google -->
-                            <!-- <div class="mb-8">
-                                <h3 class="text-lg font-medium mb-4">Google</h3>
-                                <div class="space-y-4">
-                                    <div>
-                                        <label class="flex items-center space-x-2">
-                                            <label class="toggle-switch">
-                                                <input type="checkbox" id="habilitar_google_analytics" name="habilitar_google_analytics" value="1"
-                                                    <?php echo isset($infos['habilitar_google_analytics']) && $infos['habilitar_google_analytics'] ? 'checked' : ''; ?>>
-                                                <div class="toggle-switch-background">
-                                                    <div class="toggle-switch-handle"></div>
-                                                </div>
-                                            </label>
-                                            <span>Habilitar Google Analytics</span>
-                                        </label>
-                                        <p class="text-sm text-gray-500 mt-1">Área destinada ao gestor do tráfego para implementação do Google Analytics (GA4).</p>
-                                    </div>
-                                    <div id="token_google_analytics">
-                                        <label for="token_google_analytics" class="block mb-2 font-medium">Token do Google Analytics</label>
-                                        <input type="text" id="token_google_analytics" name="token_google_analytics"
-                                            class="w-full bg-gray-50 text-gray-800 dark:bg-[#3F3F46] dark:text-white p-2 rounded-md border border-gray-300 dark:border-gray-600"
-                                            value="<?php echo isset($infos['token_google_analytics']) ? $infos['token_google_analytics'] : ''; ?>">
-                                    </div>
-                                </div>
-                            </div> -->
 
                             <!-- Utmify -->
                             <div class="mb-8">
@@ -717,29 +648,29 @@ Resposta2/"
                         <!-- Aba Pixels -->
                         <div id="gateways" class="tab-content hidden">
                             <h2 class="text-xl font-semibold mb-4">Configurações de Gateways</h2>
-                          
-                          <!-- Mercado Pago -->
-                          <!--
-                            <label for="mercadopago_token_acesso" class="block mb-2 font-medium">Habilitar Mercado Pago</label>
-                            
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="habilitar_mercadopago" name="habilitar_mercadopago" value="1"
-                                    <?php echo isset($infos['habilitar_mercadopago']) && $infos['habilitar_mercadopago'] ? 'checked' : ''; ?>>
-                                <div class="toggle-switch-background">
-                                    <div class="toggle-switch-handle"></div>
-                                </div>
-                            </label>
-                         
 
-                          <div id="mercadopago_token_acesso" class="space-y-6">
-                              <div>
-                                  <label for="mercadopago_token_acesso" class="block mb-2 font-medium">Token Mercado Pago</label>
+                            <!-- Mercado Pago -->
+                            <label for="mercadopago_token_acesso" class="block mb-2 font-medium">Habilitar Mercado Pago</label>
+                            <div>
+                                <label class="flex items-center space-x-2">
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="habilitar_mercadopago" name="habilitar_mercadopago" value="1"
+                                            <?php echo isset($infos['habilitar_mercadopago']) && $infos['habilitar_mercadopago'] ? 'checked' : ''; ?>>
+                                        <div class="toggle-switch-background">
+                                            <div class="toggle-switch-handle"></div>
+                                        </div>
+                                    </label>
+                                </label>
+                            </div>
+
+                            <div id="mercadopago_token_acesso" class="space-y-6">
+                                <div>
+                                    <label for="mercadopago_token_acesso" class="block mb-2 font-medium">Token Mercado Pago</label>
                                     <input type="text" id="mercadopago_token_acesso" name="mercadopago_token_acesso"
                                         class="w-full bg-gray-50 text-gray-800 dark:bg-[#3F3F46] dark:text-white p-2 rounded-md border border-gray-300 dark:border-gray-600"
                                         value="<?php echo isset($infos['mercadopago_token_acesso']) ? $infos['mercadopago_token_acesso'] : ''; ?>">
                                 </div>
                             </div>
-                          -->
 
                             <!-- Pay2m -->
                           <label for="pay2m_token_acesso" class="block mb-2 font-medium">Habilitar Pay2m</label>
@@ -771,38 +702,7 @@ Resposta2/"
                                         value="<?php echo isset($infos['pay2m_client_secret']) ? $infos['pay2m_client_secret'] : ''; ?>">
                                 </div>
                             </div>
-
-
-                            <!-- Paggue -->
-                          <!--
-                          <label for="paggue_token_acesso" class="block mb-2 font-medium">Habilitar Paggue</label>
-                              <label class="flex items-center space-x-2">
-                                  <label class="toggle-switch">
-                                      <input type="checkbox" id="habilitar_paggue" name="habilitar_paggue" value="1"
-                                          <?php echo isset($infos['habilitar_paggue']) && $infos['habilitar_paggue'] ? 'checked' : ''; ?>>
-                                      <div class="toggle-switch-background">
-                                          <div class="toggle-switch-handle"></div>
-                                      </div>
-                                  </label>
-                              </label>
-                          
-                          <div id="paggue_client_key" class="space-y-6">
-                              <div>
-                                  <label for="paggue_client_key" class="block mb-2 font-medium">Client Key</label>
-                                    <input type="text" id="paggue_client_key" name="paggue_client_key"
-                                        class="w-full bg-gray-50 text-gray-800 dark:bg-[#3F3F46] dark:text-white p-2 rounded-md border border-gray-300 dark:border-gray-600"
-                                        value="<?php echo isset($infos['paggue_client_key']) ? $infos['paggue_client_key'] : ''; ?>">
-                                </div>
-                            </div>
-                            <div id="paggue_client_secret" class="space-y-6">
-                              <div>
-                                  <label for="paggue_client_secret" class="block mb-2 font-medium">Client Secret</label>
-                                    <input type="text" id="paggue_client_secret" name="paggue_client_secret"
-                                        class="w-full bg-gray-50 text-gray-800 dark:bg-[#3F3F46] dark:text-white p-2 rounded-md border border-gray-300 dark:border-gray-600"
-                                        value="<?php echo isset($infos['paggue_client_secret']) ? $infos['paggue_client_secret'] : ''; ?>">
-                                </div>
-                            </div>
-                          -->
+                            <!-- Integração com Paggue removida (2026-08-24) — ver documentacao/PLANO_REFATORACAO_V2.md -->
 
                             <!-- Efipay -->
                             <label class="block mb-2 font-medium">Habilitar Efipay</label>
@@ -931,7 +831,7 @@ Resposta2/"
                                     <div class="flex items-center space-x-4">
                                         <div class="relative w-40 h-40 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden">
                                             <?php if (isset($infos['login_image']) && !empty($infos['login_image'])): ?>
-                                                <img src="<?php echo resolveImageUrl($infos['login_image']); ?>" alt="Imagem de Login" class="w-full h-full object-contain"
+                                                <img src="<?php echo obtemUrlImagem($infos['login_image']); ?>" alt="Imagem de Login" class="w-full h-full object-contain"
                                                      onerror="this.src='../<?php echo $infos['login_image']; ?>'; this.onerror=null;">
                                                 <button type="button" class="absolute top-2 right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center"
                                                     onclick="removerImagemLogin()">×</button>

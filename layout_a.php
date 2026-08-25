@@ -75,18 +75,6 @@
               <?php endforeach; ?>
             </div>
 
-            <!-- Botões de navegação -->
-            <!--<?php if (count($imagens) > 1): ?>-->
-              <!--  <button id="prev"-->
-              <!--    class="absolute left-0 top-1/2 transform -translate-y-1/2 bg-gray-800 text-white p-2 rounded-full shadow-md">-->
-              <!--    &#10094;-->
-              <!--  </button>-->
-              <!--  <button id="next"-->
-              <!--    class="absolute right-0 top-1/2 transform -translate-y-1/2 bg-gray-800 text-white p-2 rounded-full shadow-md">-->
-              <!--    &#10095;-->
-              <!--  </button>-->
-              <!--<?php endif; ?>-->
-
             <!-- Indicadores -->
             <?php if (count($imagens) > 1): ?>
               <div class="absolute bottom-2 left-1/2 transform -translate-x-1/2 flex space-x-2">
@@ -621,15 +609,6 @@
               </div>
               <?php
             }
-            // else
-            // {
-            ?>
-            <!-- <button type="button"
-              class="bg-green-600 hover:bg-green-700 text-white w-full py-3 rounded-lg text-lg font-bold">
-              Não há números disponíveis para esta campanha.
-            </button> -->
-            <?php
-            // }
             ?>
 
           </form>
@@ -795,12 +774,8 @@
                 <?php endif; ?>
               </div>
             <?php else: ?>
-              <!-- Debug: mostrar quando não há resultados -->
               <div class="w-full px-4 mb-2 secao-compra">
                 <p class="text-sm font-medium text-black dark:text-white mb-2">🏆 Top Compradores</p>
-                <!-- <p class="text-sm text-gray-400">Nenhum comprador encontrado para o período selecionado.</p> -->
-                <!-- <p class="text-xs text-gray-500">Período: <?php echo date('d/m/Y H:i', strtotime($data_inicio)); ?> até <?php echo date('d/m/Y H:i', strtotime($data_fim)); ?></p> -->
-                <!-- <p class="text-xs text-gray-500">Filtro configurado: <?php echo $filtro_periodo_top_ganhadores['filtro']; ?></p> -->
               </div>
             <?php endif; ?>
           <?php endif; ?>
@@ -898,15 +873,6 @@
                 Cadastre-se
               </button>
             </div>
-
-            <!-- Resumo do Pedido -->
-            <!-- <div class="mt-6 p-4 bg-green-600 rounded-lg">
-                <div class="text-white text-center">
-                  <p class="font-bold">Valor do pedido: R$ <span id="valorPedidoLoginLayout0">0,00</span></p>
-                </div>
-              </div> -->
-
-
 
             <!-- Mensagem de Erro -->
           </div>

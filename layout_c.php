@@ -431,14 +431,6 @@
         </div>
 
 
-            <!-- Resumo do Pedido -->
-            <!-- <div class="mt-6 p-4 bg-green-600 rounded-lg">
-                  <div class="text-white text-center">
-                    <p class="font-bold">Valor do pedido: R$ <span id="valorPedidoLoginLayout1">0,00</span></p>
-                  </div>
-                </div> -->
-
-
             <!-- Mensagem de Erro -->
           </div>
 
@@ -705,14 +697,6 @@
                         <?php echo $campanhas[0]['descricao_top_compradores']; ?>
                       </p>
                     <?php endif; ?>
-                  </div>
-                <?php else: ?>
-                  <!-- Debug: mostrar quando não há resultados -->
-                  <div class="w-full px-4 mb-2 secao-compra">
-                    <!-- <p class="text-sm font-medium text-black dark:text-white mb-2">🏆 Top Compradores</p> -->
-                    <!-- <p class="text-sm text-gray-400">Nenhum comprador encontrado para o período selecionado.</p> -->
-                    <!-- <p class="text-xs text-gray-500">Período: <?php echo date('d/m/Y H:i', strtotime($data_inicio)); ?> até <?php echo date('d/m/Y H:i', strtotime($data_fim)); ?></p> -->
-                    <!-- <p class="text-xs text-gray-500">Filtro configurado: <?php echo $filtro_periodo_top_ganhadores['filtro']; ?></p> -->
                   </div>
                 <?php endif; ?>
               <?php endif; ?>

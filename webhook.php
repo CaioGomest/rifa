@@ -16,7 +16,7 @@
 		$json_event = file_get_contents('php://input', true);
 		$event = json_decode($json_event);
 		
-		if (!$event || !validateWebhook($config['mercadopago_token_acesso'], $json_event)) {
+		if (!$event || !validaWebhook($config['mercadopago_token_acesso'], $json_event)) {
 			exit;
 		}
 
@@ -124,66 +124,10 @@
 
 
 
-	if (isset($_GET['notify']) == 'paggue') {
-		$paggue_notify = file_get_contents('php://input', true);
-		$paggue_get = json_decode($paggue_notify, true);
-		
-		$enable_pixel = $config['enable_pixel'];
-		$facebook_access_token = $config['facebook_access_token'];
-		$facebook_pixel_id = $config['facebook_pixel_id'];
-		
-		$payment_id = $paggue_get['id'];
-		$status = $paggue_get['status'];		
-		$pedido_id = $paggue_get['external_id'];
-
-
-		$pedido_encontrado[0] = listaPedidos($conn, $pedido_id);
-		if ($pedido_encontrado[0] != null)
-		{
-			$id_pedido = $pedido_encontrado[0][0]['id'];
-			$cliente_id = $pedido_encontrado[0][0]['cliente_id'];
-			$status_order = $pedido_encontrado[0][0]['status'];
-			$campanha_id = $pedido_encontrado[0][0]['campanha_id'];
-			$quantidade = $pedido_encontrado[0][0]['quantidade'];
-			$numeros_pedidos = $pedido_encontrado[0][0]['numeros_pedido'];
-			$valor_total = $pedido_encontrado[0][0]['valor_total'];
-			$firstname = $pedido_encontrado[0][0]['nome'];
-			$phone = $pedido_encontrado[0][0]['telefone'];
-			$email = $pedido_encontrado[0][0]['email'];
-			$vencedor_sorteio = $pedido_encontrado[0][0]['vencedor_sorteio'];
-			$price = $pedido_encontrado[0][0]['valor_total'];
-		}
-
-
-		if($status == '1')
-		{	
-			if($status_order == '0')
-			{
-				# Define o pedido como pago
-				date_default_timezone_set('America/Sao_Paulo');
-				$payment_date = date('Y-m-d H:i:s');
-				atualizaStatusPedido($conn, $pedido_id, $payment_date, $payment_type, $payment_id);
-				$tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
-				
-				if(!empty($tem_cota_premiada))
-					editaVencedorCampanha($conn, $id_pedido, $tem_cota_premiada);
-				
-				if($tem_cota_premiada)
-					atualizaVencedorCampanha($conn, $campanha_id, $payment_date);
-
-				# PIXEL AUTOMÁTICO
-				if (!empty($facebook_pixel_id) && !empty($facebook_access_token)) 
-					enviaEventoFacebook($conn, $facebook_pixel_id, $facebook_access_token, $pedido_id, $firstname, $lastname, $phone, $email, $valor_total);
-
-				if($enable_utmfy)
-				{
-					enviaEventoUTMFY( $pedido_id, $payment_date, $firstname, $lastname, $phone, $email, $valor_total, $campanha_id, $quantidade, $utmfy_token);
-				}
-
-			}
-		}
-
-	}
+	// Integração com Paggue removida (2026-08-24): este webhook confiava direto no
+	// status/external_id do payload recebido, sem nenhuma verificação de autenticidade,
+	// permitindo marcar qualquer pedido como pago sem pagamento real. Ver
+	// documentacao/PLANO_REFATORACAO_V2.md para o detalhe da decisão.
 
 	// Efipay webhook
 	if (isset($_GET['notify']) == 'efipay') {
@@ -243,19 +187,11 @@
 	}
 
 
-	function validateWebhook($token, $input) {
+	function validaWebhook($token, $input) {
 		if (empty($token) || empty($input)) {
 			return false;
 		}
 		return true;
-	}
-
-	// Função para sanitizar dados
-	function sanitizeInput($data) {
-		if (is_array($data)) {
-			return array_map('sanitizeInput', $data);
-		}
-		return htmlspecialchars(strip_tags($data));
 	}
 
 	// Função de log de erros removida para produção

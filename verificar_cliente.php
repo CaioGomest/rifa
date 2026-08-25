@@ -13,30 +13,10 @@ header('Content-Type: application/json');
 $config = listaInformacoes($conn);
 $campos_obrigatorios = explode(',', $config['campos_obrigatorios']);
 
-// Função para validar email
-function validarEmail($email) {
-    return filter_var($email, FILTER_VALIDATE_EMAIL);
-}
-
-// Função para validar telefone (Apenas números, 10 ou 11 dígitos para BR)
-function validarTelefone($telefone) {
-    return preg_match('/^\d{10,11}$/', $telefone);
-}
-
 // Função para validar CPF (Apenas números, 11 dígitos)
 function validarCPF($cpf) {
     $cpf = preg_replace('/\D/', '', $cpf);
     return strlen($cpf) === 11;
-}
-
-// Função para verificar se campo já existe (busca exata)
-function verificarCampoExistente($conn, $campo, $valor) {
-    $sql = "SELECT id FROM clientes WHERE $campo = ? LIMIT 1";
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "s", $valor);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    return mysqli_num_rows($result) > 0;
 }
 
 // Busca cliente por telefone considerando tanto o formato sem DDI (dados antigos)

@@ -1,15 +1,8 @@
 <?php
 require_once('conexao.php');
 require_once('functions/functions_clientes.php');
-// session_start();
 
 header('Content-Type: application/json');
-
-// Função para validar telefone (Apenas números, 10 ou 11 dígitos para BR)
-function validarTelefone($telefone)
-{
-    return preg_match('/^\d{10,11}$/', $telefone);
-}
 
 // Recebe o número de telefone
 $telefone = preg_replace('/\D/', '', trim($_POST['telefone'] ?? ''));
@@ -61,20 +54,27 @@ if (session_status() == PHP_SESSION_NONE) {
 
 session_unset(); // limpa todas as variáveis da sessão
 if ($cliente) {
-    $_SESSION["usuario"]['cliente_id'] = $cliente['id'];
-    $_SESSION["usuario"]['cliente_tipo'] = isset($cliente['tipo']) ? $cliente['tipo'] : 0;
-    $_SESSION["usuario"]['cliente_nome'] = isset($cliente['nome']) ? $cliente['nome'] : (isset($cliente['usuario_nome']) ? $cliente['usuario_nome'] : '');
+    // CORRIGIDO (2026-08-24): antes, o ID era sempre gravado como cliente_id,
+    // mesmo quando o telefone pertencia a um usuário do sistema (admin/afiliado),
+    // misturando o espaço de IDs das tabelas usuarios/clientes. Ver achado em
+    // documentacao/PLANO_REFATORACAO_V2.md.
+    $isCliente = empty($cliente['tipo']); // se não tem tipo, é cliente
 
-    // $_SESSION['cliente_email'] = $cliente['email'];
-    // $_SESSION['cliente_telefone'] = $cliente['telefone'];
-
-
+    if ($isCliente) {
+        $_SESSION["usuario"]['cliente_id'] = $cliente['id'];
+        $_SESSION["usuario"]['cliente_tipo'] = 0;
+        $_SESSION["usuario"]['cliente_nome'] = $cliente['nome'];
+    } else {
+        $_SESSION["usuario"]['usuario_id'] = $cliente['id'];
+        $_SESSION["usuario"]['usuario_tipo'] = $cliente['tipo'];
+        $_SESSION["usuario"]['usuario_nome'] = $cliente['nome'];
+    }
 
     echo json_encode([
         'success' => true,
         'message' => 'Cliente encontrado!',
         'cliente_id' => $cliente['id'],
-        'isCliente' => empty($cliente['tipo']) // se não tem tipo, é cliente
+        'isCliente' => $isCliente
     ]);
     exit;
 }

@@ -1,12 +1,6 @@
 <?php
 require("header.php");
 
-// Verificar se o usuário está logado e é um afiliado
-if (!isset($_SESSION['usuario']) || $_SESSION['usuario']['usuario_tipo'] != 2) {
-    header("Location: index.php");
-    exit;
-}
-
 $usuario_id = $_SESSION['usuario']['usuario_id'];
 $campanhas = listaCampanhas($conn, null,null,1);
 
@@ -59,17 +53,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Processar upload da imagem
+    // CORRIGIDO (2026-08-24): não havia whitelist de extensão nem checagem de
+    // conteúdo, e o nome original do arquivo enviado era preservado — um arquivo
+    // malicioso disfarçado de imagem podia ser salvo com sua extensão original.
+    // Ver achado em documentacao/PLANO_REFATORACAO_V2.md.
     if (isset($_FILES['imagem']) && $_FILES['imagem']['error'] === UPLOAD_ERR_OK) {
-        $uploadDir = '../assets/img/usuarios/';
-        if (!file_exists($uploadDir)) {
-            mkdir($uploadDir, 0777, true);
-        }
+        $extImagem = strtolower(pathinfo($_FILES['imagem']['name'], PATHINFO_EXTENSION));
+        if (in_array($extImagem, ['jpg', 'jpeg', 'png', 'gif']) && @getimagesize($_FILES['imagem']['tmp_name']) !== false) {
+            $uploadDir = '../assets/img/usuarios/';
+            if (!file_exists($uploadDir)) {
+                mkdir($uploadDir, 0777, true);
+            }
 
-        $fileName = uniqid() . '_' . basename($_FILES['imagem']['name']);
-        $uploadFile = $uploadDir . $fileName;
+            $fileName = uniqid('avatar_') . '.' . $extImagem;
+            $uploadFile = $uploadDir . $fileName;
 
-        if (move_uploaded_file($_FILES['imagem']['tmp_name'], $uploadFile)) {
-            $dados_usuario['usuario_avatar'] = 'assets/img/usuarios/' . $fileName;
+            if (move_uploaded_file($_FILES['imagem']['tmp_name'], $uploadFile)) {
+                $dados_usuario['usuario_avatar'] = 'assets/img/usuarios/' . $fileName;
+            }
         }
     }
 
@@ -84,37 +85,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $check_stmt->execute();
         $result = $check_stmt->get_result()->fetch_assoc();
 
+        // CORRIGIDO (2026-08-24): os campos de conta bancária tradicional (agência,
+        // conta, titular etc.) foram removidos do formulário, mas o UPDATE/INSERT
+        // ainda tentava gravá-los a partir de chaves inexistentes em $dados_bancarios,
+        // apagando (setando como null) qualquer dado bancário já salvo a cada edição
+        // de perfil. Agora só pix_chave/pix_tipo, que são os campos que o formulário
+        // realmente envia, são tocados — ver achado em documentacao/PLANO_REFATORACAO_V2.md.
         if ($result['count'] > 0) {
-            // Atualizar dados bancários existentes
-            $query = "UPDATE configuracoes_afiliados SET 
+            $query = "UPDATE configuracoes_afiliados SET
                         pix_chave = ?,
-                        pix_tipo = ?,
-                        banco_nome = ?,
-                        banco_agencia = ?,
-                        banco_conta = ?,
-                        banco_tipo = ?,
-                        banco_titular = ?,
-                        banco_documento = ?
+                        pix_tipo = ?
                      WHERE usuario_id = ?";
         } else {
-            // Inserir novos dados bancários
-            $query = "INSERT INTO configuracoes_afiliados 
-                        (pix_chave, pix_tipo, banco_nome, banco_agencia, banco_conta, 
-                         banco_tipo, banco_titular, banco_documento, usuario_id)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            $query = "INSERT INTO configuracoes_afiliados
+                        (pix_chave, pix_tipo, usuario_id)
+                     VALUES (?, ?, ?)";
         }
 
         $stmt = $conn->prepare($query);
         $stmt->bind_param(
-            "ssssssssi",
+            "ssi",
             $dados_bancarios['pix_chave'],
             $dados_bancarios['pix_tipo'],
-            $dados_bancarios['banco_nome'],
-            $dados_bancarios['banco_agencia'],
-            $dados_bancarios['banco_conta'],
-            $dados_bancarios['banco_tipo'],
-            $dados_bancarios['banco_titular'],
-            $dados_bancarios['banco_documento'],
             $usuario_id
         );
 
@@ -311,77 +303,12 @@ function atualizarAfiliado($conn, $usuario_id, $dados_usuario)
                             </div>
                         </div>
 
-                        <!-- Dados Bancários Tradicionais -->
-                        <!-- <div class="space-y-4">
-                            <h3 class="text-md font-medium">Conta Bancária</h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="w-full">
-                                    <label class="block text-sm font-medium mb-2" for="banco_nome">Banco</label>
-                                    <input type="text" id="banco_nome" name="banco_nome"
-                                        class="w-full p-3 border rounded-lg dark:bg-[#3F3F46] dark:border-gray-600 focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-                                        value="<?= htmlspecialchars($afiliado['banco_nome']) ?>">
-                                </div>
-                                <div class="w-full">
-                                    <label class="block text-sm font-medium mb-2" for="banco_agencia">Agência</label>
-                                    <input type="text" id="banco_agencia" name="banco_agencia"
-                                        class="w-full p-3 border rounded-lg dark:bg-[#3F3F46] dark:border-gray-600 focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-                                        value="<?= htmlspecialchars($afiliado['banco_agencia']) ?>">
-                                </div>
-                                <div class="w-full">
-                                    <label class="block text-sm font-medium mb-2" for="banco_conta">Conta</label>
-                                    <input type="text" id="banco_conta" name="banco_conta"
-                                        class="w-full p-3 border rounded-lg dark:bg-[#3F3F46] dark:border-gray-600 focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-                                        value="<?= htmlspecialchars($afiliado['banco_conta']) ?>">
-                                </div>
-                                <div class="w-full">
-                                    <label class="block text-sm font-medium mb-2" for="banco_tipo">Tipo de Conta</label>
-                                    <select id="banco_tipo" name="banco_tipo"
-                                        class="w-full p-3 border rounded-lg dark:bg-[#3F3F46] dark:border-gray-600 focus:ring-2 focus:ring-purple-600 focus:border-transparent">
-                                        <option value="">Selecione...</option>
-                                        <option value="corrente" <?= $afiliado['banco_tipo'] == 'corrente' ? 'selected' : '' ?>>Corrente</option>
-                                        <option value="poupanca" <?= $afiliado['banco_tipo'] == 'poupanca' ? 'selected' : '' ?>>Poupança</option>
-                                    </select>
-                                </div>
-                                <div class="w-full">
-                                    <label class="block text-sm font-medium mb-2" for="banco_titular">Nome do
-                                        Titular</label>
-                                    <input type="text" id="banco_titular" name="banco_titular"
-                                        class="w-full p-3 border rounded-lg dark:bg-[#3F3F46] dark:border-gray-600 focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-                                        value="<?= htmlspecialchars($afiliado['banco_titular']) ?>">
-                                </div>
-                                <div class="w-full">
-                                    <label class="block text-sm font-medium mb-2" for="banco_documento">CPF/CNPJ do
-                                        Titular</label>
-                                    <input type="text" id="banco_documento" name="banco_documento"
-                                        class="w-full p-3 border rounded-lg dark:bg-[#3F3F46] dark:border-gray-600 focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-                                        value="<?= htmlspecialchars($afiliado['banco_documento']) ?>">
-                                </div>
-                            </div>
-                        </div> -->
                     </div>
 
                     <!-- Código de Afiliado (Somente Leitura) -->
                     <div class="w-full space-y-4">
                         <div>
                             <label class="block text-sm font-medium mb-2">Links Afiliado</label>
-
-                            <?php
-                            function renderInputLink($id, $link)
-                            {
-                                ?>
-                                <div class="flex mb-4">
-                                    <input type="text" id="<?= $id ?>"
-                                        class="w-full p-3 border rounded-l-lg bg-gray-100 dark:bg-[#3F3F46] dark:border-gray-600 select-none focus:outline-none"
-                                        value="<?= htmlspecialchars($link) ?>" readonly
-                                        style="user-select: none; -webkit-user-select: none;">
-                                    <button type="button" onclick="copiarCodigo('<?= $id ?>')"
-                                        class="px-4 py-2 bg-purple-600 text-white rounded-r-lg hover:bg-purple-500 transition-colors">
-                                        <i class="fas fa-copy"></i>
-                                    </button>
-                                </div>
-                                <?php
-                            }
-                            ?>
 
                             <?php foreach ($campanhas as $index => $campanha): ?>
                                 <?php
@@ -393,7 +320,7 @@ function atualizarAfiliado($conn, $usuario_id, $dados_usuario)
                                     class="mt-8 block font-semibold mb-1"><?= htmlspecialchars($campanha['nome']) ?></label>
 
                                 <!-- Link principal da campanha -->
-                                <?php renderInputLink($inputId, $baseLink); ?>
+                                <?php renderizaCampoLink($inputId, $baseLink); ?>
 
                                 <?php if (!empty($campanha["habilita_pacote_promocional_exclusivo"])): ?>
                                     <?php
@@ -409,7 +336,7 @@ function atualizarAfiliado($conn, $usuario_id, $dados_usuario)
                                                         Exclusiva!</span><br>
                                                 </p>
                                             </div>
-                                            <?php renderInputLink($inputPacoteId, $link_pacote); ?>
+                                            <?php renderizaCampoLink($inputPacoteId, $link_pacote); ?>
                                             <?php
                                         }
                                     }

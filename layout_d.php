@@ -187,15 +187,6 @@
             } ?>
 
 
-          <!--<div class="w-full bg-[#0f1216] h-6 relative secao-compra">-->
-          <!--  <div class="bg-[#FACC15] h-6" style="width: <?php echo $porcentagem_vendida; ?>%"></div>-->
-          <!--  <div class="absolute inset-0 flex items-center justify-center text-white text-xs font-bold"-->
-          <!--    style="text-shadow: 0 1px 2px rgba(0,0,0,.6)">-->
-          <!--    <?php echo number_format($porcentagem_vendida, 1); ?>%-->
-          <!--  </div>-->
-          <!--</div>-->
-
-
         </div>
 
         <?php
@@ -959,24 +950,10 @@
                   </p>
                 <?php endif; ?>
               </div>
-            <?php else: ?>
-              <!-- Debug: mostrar quando não há resultados -->
-              <div class="w-full px-4 mb-2 secao-compra">
-                <!-- <p class="text-sm font-medium text-black dark:text-white mb-2">🏆 Top Compradores</p> -->
-                <!-- <p class="text-sm text-gray-400">Nenhum comprador encontrado para o período selecionado.</p> -->
-                <!-- <p class="text-xs text-gray-500">Período: <?php echo date('d/m/Y H:i', strtotime($data_inicio)); ?> até <?php echo date('d/m/Y H:i', strtotime($data_fim)); ?></p> -->
-                <!-- <p class="text-xs text-gray-500">Filtro configurado: <?php echo $filtro_periodo_top_ganhadores['filtro']; ?></p> -->
-              </div>
             <?php endif; ?>
           <?php endif; ?>
 
           </form>
-
-          <!-- Info Sorteio -->
-          <!-- <div class="px-4 pb-2 text-center w-full">
-                      <p class="text-sm text-gray-600 dark:text-[#b8b9ad]">Sorteio feito pela Loteria Federal. Todos os dados do veículo, como suas
-            modificações serão divulgadas pelo Instagram.</p>
-        </div> -->
 
           <!-- Sistema de Login/Cadastro Inline -->
           <div id="loginCadastroContainerLayout1" class="hidden w-full login-container">
@@ -1012,12 +989,6 @@
                 </button>
               </div>
 
-              <!-- Resumo do Pedido -->
-              <!-- <div class="mt-6 p-4 bg-green-600 rounded-lg">
-                  <div class="text-white text-center">
-                    <p class="font-bold">Valor do pedido: R$ <span id="valorPedidoLoginLayout1">0,00</span></p>
-                  </div>
-                </div> -->
 
 
 

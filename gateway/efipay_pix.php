@@ -17,7 +17,7 @@ function registrar_debug_efipay($mensagem) {
     return;
 }
 
-function efipay_generate_pix($conn, $order_id, $amount, $client_name, $client_email, $order_expiration, $config) {
+function efipay_gera_pix($conn, $order_id, $amount, $client_name, $client_email, $order_expiration, $config) {
     try {
         if (!$order_id || !$amount || !$client_name) {
             throw new Exception("Parâmetros obrigatórios não fornecidos");

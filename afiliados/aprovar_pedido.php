@@ -3,6 +3,17 @@ require_once("../conexao.php");
 
 header('Content-Type: application/json');
 
+// CORRIGIDO (2026-08-24): endpoint não tinha nenhuma autenticação — qualquer
+// requisição não autenticada podia marcar qualquer pedido como pago.
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (!isset($_SESSION['usuario']) || intval($_SESSION['usuario']['usuario_tipo'] ?? 0) !== 1) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Acesso não autorizado.']);
+    exit;
+}
+
 if (!isset($_GET['id'])) {
     echo json_encode(['success' => false, 'message' => 'ID do pedido não informado']);
     exit;

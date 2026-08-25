@@ -615,11 +615,6 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
         //   alert("Código PIX copiado!");
       }
 
-      function confirmarCancelamento() {
-        if (confirm('Tem certeza que deseja cancelar este pedido? Esta ação não pode ser desfeita.')) {
-          document.getElementById('form_cancelar').submit();
-        }
-      }
     </script>
 
 
@@ -722,17 +717,6 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
             ficar disponíveis.
           </p>
         </div>
-
-        <!-- Botão de Cancelamento para Pedidos Pendentes -->
-        <!--<div class="text-center mb-6">-->
-        <!--  <form id="form_cancelar" method="POST" style="display: inline;">-->
-        <!--    <input type="hidden" name="cancelar_pedido" value="<?php echo $order_id; ?>">-->
-        <!--<button type="button" onclick="confirmarCancelamento()" -->
-        <!--        class="border-2 border-red-500 text-red-500 hover:bg-red-500 hover:text-white px-6 py-2 rounded-lg transition-colors">-->
-        <!--  <i class="fas fa-times mr-2"></i>Cancelar Pedido-->
-        <!--</button>-->
-        <!--  </form>-->
-        <!--</div>-->
 
         <!-- Botão Já fiz o Pagamento -->
         <div class="text-center mb-6">
@@ -1209,7 +1193,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
     // Atualização em tempo real dos saldos de jogos (roleta/raspadinha)
     function atualizarSaldosJogos() {
       // Roleta
-      fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta')
+      fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta&token=${tokenPedido}`)
         .then(r => r.json())
         .then(d => {
           if (!d) return;
@@ -1237,7 +1221,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
         }).catch(() => { });
 
       // Raspadinha
-      fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha')
+      fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha&token=${tokenPedido}`)
         .then(r => r.json())
         .then(d => {
           if (!d) return;
@@ -1448,7 +1432,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
     // Funções auxiliares para verificar saldo antes de abrir modais
     function verificarSaldoEIniciarRoleta() {
       // Verificar saldo atual antes de abrir modal
-      fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta')
+      fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta&token=${tokenPedido}`)
         .then(r => r.json())
         .then(d => {
           const saldo = Number(d.saldo || 0);
@@ -1465,7 +1449,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
 
     function verificarSaldoEIniciarRaspadinha() {
       // Verificar saldo atual antes de abrir modal
-      fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha')
+      fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha&token=${tokenPedido}`)
         .then(r => r.json())
         .then(d => {
           const saldo = Number(d.saldo || 0);
@@ -1489,7 +1473,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
         btnGirarPre.textContent = 'Carregando...';
       }
       // Buscar itens da roleta salvos na campanha e saldo do pedido
-      fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta')
+      fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta&token=${tokenPedido}`)
         .then(response => response.json())
         .then(data => {
           const mensagensDerrotaFixas = [
@@ -1808,7 +1792,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
       let itensTodos = Array.isArray(itensRoleta) ? itensRoleta : [];
       if (!Array.isArray(itensTodos) || itensTodos.length === 0) {
         try {
-          const dados = await fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta').then(r => r.json());
+          const dados = await fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta&token=${tokenPedido}`).then(r => r.json());
           const mensagensDerrotaFixas = ['Tente novamente!', 'Quase!', 'Faltou pouco', 'Não desista!'];
           const itensCampanha = Array.isArray(dados?.itens) ? dados.itens : [];
           const qtdPremiosTotais = itensCampanha.length;
@@ -2032,7 +2016,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
     // Girar todos os giros restantes com sequência e lista de resultados
     async function girarTodosRoleta() {
       // Buscar saldo atual do servidor em tempo real
-      const dadosAtuais = await fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta').then(r => r.json()).catch(() => null);
+      const dadosAtuais = await fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta&token=${tokenPedido}`).then(r => r.json()).catch(() => null);
       if (!dadosAtuais) {
         alert('Erro ao verificar saldo de giros');
         return;
@@ -2067,7 +2051,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
           const canvas = document.getElementById('roletaCanvas');
           // Buscar itens atualizados da API para cada giro
           // 1) Buscar itens atuais da campanha e montar a roda (prêmios + mensagens de derrota)
-          const dadosItens = await fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta').then(r => r.json());
+          const dadosItens = await fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=roleta&token=${tokenPedido}`).then(r => r.json());
           const mensagensDerrotaFixas = ['Tente novamente!', 'Quase!', 'Faltou pouco', 'Não desista!'];
           const itensCampanha = Array.isArray(dadosItens?.itens) ? dadosItens.itens : [];
           const qtdPremiosTotais = itensCampanha.length;
@@ -2217,7 +2201,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
     // Funções para a Raspadinha
     function iniciarRaspadinha() {
       // Buscar itens da raspadinha salvos na campanha e saldo do pedido
-      fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha')
+      fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha&token=${tokenPedido}`)
         .then(response => response.json())
         .then(data => {
           const msgsDerrotaFixas = [
@@ -2564,7 +2548,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
       if (botoesNormais) botoesNormais.style.display = 'flex';
 
       // Buscar saldo atual do servidor em tempo real
-      const dadosAtuais = await fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha').then(r => r.json()).catch(() => null);
+      const dadosAtuais = await fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha&token=${tokenPedido}`).then(r => r.json()).catch(() => null);
       if (!dadosAtuais) {
         alert('Erro ao verificar saldo de raspadinhas');
         return;
@@ -2590,7 +2574,7 @@ $tempo_limite = date('c', strtotime('+' . $pedido[0]['expiracao_pedido'] . ' min
       while (saldoAtual > 0) {
         try {
           // Buscar itens disponíveis para esta raspadinha
-          const dadosItens = await fetch('get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha').then(r => r.json());
+          const dadosItens = await fetch(`get_itens_jogo_pedido.php?pedido_id=<?php echo $pedido[0]['id']; ?>&tipo=raspadinha&token=${tokenPedido}`).then(r => r.json());
           const itensCamp = Array.isArray(dadosItens.itens) ? dadosItens.itens : [];
           const itensDisponiveis = itensCamp.filter(i => i.status === 'disponivel' && Number(i.quantidade) > 0);
 

@@ -34,7 +34,7 @@ function listar_cotas_premiadas_da_campanha($conn, $campanha_id) {
   return $cotas;
 }
 
-function parse_cotas_pedido($valor) {
+function interpretaCotasPedido($valor) {
   if ($valor === null) return [];
   $valor = trim((string)$valor);
   if ($valor === '') return [];
@@ -46,7 +46,7 @@ function parse_cotas_pedido($valor) {
   return array_values(array_unique(array_map('intval', array_filter($arr, fn($v) => $v !== '' && is_numeric($v)))));
 }
 
-function stringify_cotas_pedido($arr) {
+function serializaCotasPedido($arr) {
   $arr = array_values(array_unique(array_map('intval', array_filter($arr, fn($v) => is_numeric($v) && (int)$v > 0))));
   return empty($arr) ? null : implode(',', $arr);
 }
@@ -161,10 +161,10 @@ $stmtCpA = $conn->prepare("SELECT cota_premiada FROM lista_pedidos WHERE id = ? 
 $stmtCpA->bind_param("i", $pedido_id);
 $stmtCpA->execute();
 $cpResA = $stmtCpA->get_result()->fetch_assoc();
-$cotasA = parse_cotas_pedido($cpResA['cota_premiada'] ?? '');
+$cotasA = interpretaCotasPedido($cpResA['cota_premiada'] ?? '');
 $cotasA = array_values(array_diff($cotasA, [$numero_atual]));
 if (in_array($novo_numero, $cotas_premiadas_campanha, true)) $cotasA[] = $novo_numero;
-$novoCpA = stringify_cotas_pedido($cotasA);
+$novoCpA = serializaCotasPedido($cotasA);
 $updCpA = $conn->prepare("UPDATE lista_pedidos SET cota_premiada = ? WHERE id = ?");
 $updCpA->bind_param("si", $novoCpA, $pedido_id);
 $updCpA->execute();
@@ -174,10 +174,10 @@ if ($pedidoB) {
   $stmtCpB->bind_param("i", $pedidoB['id']);
   $stmtCpB->execute();
   $cpResB = $stmtCpB->get_result()->fetch_assoc();
-  $cotasB = parse_cotas_pedido($cpResB['cota_premiada'] ?? '');
+  $cotasB = interpretaCotasPedido($cpResB['cota_premiada'] ?? '');
   $cotasB = array_values(array_diff($cotasB, [$novo_numero]));
   if (in_array($numeroSubstituto, $cotas_premiadas_campanha, true)) $cotasB[] = $numeroSubstituto;
-  $novoCpB = stringify_cotas_pedido($cotasB);
+  $novoCpB = serializaCotasPedido($cotasB);
   $updCpB = $conn->prepare("UPDATE lista_pedidos SET cota_premiada = ? WHERE id = ?");
   $updCpB->bind_param("si", $novoCpB, $pedidoB['id']);
   $updCpB->execute();

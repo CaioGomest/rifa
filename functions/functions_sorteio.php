@@ -42,7 +42,7 @@ if (!function_exists('selecionar_numeros_disponiveis')) {
     }
 }
 
- function obter_numeros_com_premiadas($quantidade, $numeros_disponiveis, $lista_cotas_premiadas_raw, $status_cotas, $json_premios_itens = null, $campanha_id = null, $conn = null)
+ function obter_numeros_com_premiadas($quantidade, $numeros_disponiveis, $json_premios_itens = null, $campanha_id = null, $conn = null)
 {
     $cota_imediata_forcada = null;
     $cotas_bloqueadas = [];
@@ -177,17 +177,6 @@ if (!function_exists('obter_status_individual_cotas')) {
     }
 }
 
-
-function is_cota_disponivel($conn, $campanha_id, $numero) {
-    $sql = "SELECT COUNT(*) as total FROM lista_pedidos 
-            WHERE campanha_id = ? AND FIND_IN_SET(?, numeros_pedido) 
-            AND (status = 0 OR status = 1)";
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param("ii", $campanha_id, $numero);
-    $stmt->execute();
-    $result = $stmt->get_result()->fetch_assoc();
-    return ($result['total'] == 0);
-}
 
 ?>
 

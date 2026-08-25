@@ -1,12 +1,6 @@
 <?php
 require("header.php");
 
-// Verificar se o usuário está logado e é um afiliado
-if (!isset($_SESSION['usuario']) || $_SESSION['usuario']['usuario_tipo'] != 2) {
-    header("Location: index.php");
-    exit;
-}
-
 $usuario_id = $_SESSION['usuario']['usuario_id'];
 $campanhas = listaCampanhas($conn, null,null,1);
 
@@ -68,24 +62,6 @@ $link_afiliado = preg_replace('/^afiliados\./', '', $_SERVER['HTTP_HOST']) . '?i
                     <!-- Código de Afiliado (Somente Leitura) -->
                     <div class="w-full space-y-4">
                         <div>
-                            <?php
-                            function renderInputLink($id, $link)
-                            {
-                                ?>
-                                <div class="flex mb-4">
-                                    <input type="text" id="<?= $id ?>"
-                                        class="w-full p-3 border rounded-l-lg bg-gray-100 dark:bg-[#3F3F46] dark:border-gray-600 select-none focus:outline-none"
-                                        value="<?= htmlspecialchars($link) ?>" readonly
-                                        style="user-select: none; -webkit-user-select: none;">
-                                    <button type="button" onclick="copiarCodigo('<?= $id ?>')"
-                                        class="px-4 py-2 bg-purple-600 text-white rounded-r-lg hover:bg-purple-500 transition-colors">
-                                        <i class="fas fa-copy"></i>
-                                    </button>
-                                </div>
-                                <?php
-                            }
-                            ?>
-
                             <?php foreach ($campanhas as $index => $campanha): ?>
                                 <?php
                                 $baseLink = "https://" . preg_replace('/^afiliados\./', '', $_SERVER['HTTP_HOST']) . '/campanha.php?id=' . urlencode($campanha['id']) . '&ref=' . urlencode($afiliado['codigo_afiliado']);
@@ -96,7 +72,7 @@ $link_afiliado = preg_replace('/^afiliados\./', '', $_SERVER['HTTP_HOST']) . '?i
                                     class="mt-8 block font-semibold mb-1"><?= htmlspecialchars($campanha['nome']) ?></label>
 
                                 <!-- Link principal da campanha -->
-                                <?php renderInputLink($inputId, $baseLink); ?>
+                                <?php renderizaCampoLink($inputId, $baseLink); ?>
 
                                 <?php if (!empty($campanha["habilita_pacote_promocional_exclusivo"])): ?>
                                     <?php
@@ -112,7 +88,7 @@ $link_afiliado = preg_replace('/^afiliados\./', '', $_SERVER['HTTP_HOST']) . '?i
                                                         Exclusiva!</span><br>
                                                 </p>
                                             </div>
-                                            <?php renderInputLink($inputPacoteId, $link_pacote); ?>
+                                            <?php renderizaCampoLink($inputPacoteId, $link_pacote); ?>
                                             <?php
                                         }
                                     }

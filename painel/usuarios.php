@@ -50,7 +50,7 @@ $usuarios = listaUsuarios($conn, NULL, NULL, NULL, NULL, NULL, 0);
                                             <tr class="border-b border-gray-300 dark:border-gray-700">
                                                 <td class="p-2">
                                                 <?php if (!empty($usuario['usuario_avatar'])): ?>
-                                                    <img src="<?= resolveImageUrl($usuario['usuario_avatar']) ?>" 
+                                                    <img src="<?= obtemUrlImagem($usuario['usuario_avatar']) ?>" 
                                                          alt="Avatar" 
                                                          class="w-8 h-8 rounded-full object-cover"
                                                          onerror="this.src='../<?= $usuario['usuario_avatar'] ?>'; this.onerror=null;">

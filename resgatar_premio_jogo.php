@@ -13,17 +13,21 @@ if (!$pedido_id || $nome === '') {
   exit;
 }
 
-// valida token/pedido pago (se fornecido)
-if (!empty($token)) {
-  $pedido = getPedidoPorToken($conn, $token);
-  if (!$pedido || intval($pedido['id']) !== $pedido_id) {
-      echo json_encode(['success' => false, 'message' => 'Token inválido']);
-      exit;
-  }
-  if (intval($pedido['status']) !== 1) {
-      echo json_encode(['success' => false, 'message' => 'Pedido não está pago']);
-      exit;
-  }
+// CORRIGIDO (2026-08-24): token era opcional — bastava um pedido_id alheio para
+// marcar prêmio de outro cliente como resgatado. pagamento.php já envia o token
+// em toda chamada — agora é obrigatório. Ver documentacao/PLANO_REFATORACAO_V2.md.
+if (empty($token)) {
+  echo json_encode(['success' => false, 'message' => 'Token do pedido é obrigatório']);
+  exit;
+}
+$pedido = buscaPedidoPorToken($conn, $token);
+if (!$pedido || intval($pedido['id']) !== $pedido_id) {
+    echo json_encode(['success' => false, 'message' => 'Token inválido']);
+    exit;
+}
+if (intval($pedido['status']) !== 1) {
+    echo json_encode(['success' => false, 'message' => 'Pedido não está pago']);
+    exit;
 }
 
 $resp = marcarPremioResgatado($conn, $pedido_id, $nome);

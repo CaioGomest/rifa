@@ -215,28 +215,6 @@
     if (empty($slug) && !empty($nome))
         $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $nome)));
 
-    function getUploadErrorMessage($error)
-    {
-        switch ($error) 
-        {
-            case UPLOAD_ERR_INI_SIZE:
-                return 'O arquivo excede o tamanho permitido pelo php.ini';
-            case UPLOAD_ERR_FORM_SIZE:
-                return 'O arquivo excede o tamanho permitido pelo formulário HTML';
-            case UPLOAD_ERR_PARTIAL:
-                return 'O arquivo foi enviado parcialmente';
-            case UPLOAD_ERR_NO_FILE:
-                return 'Nenhum arquivo foi enviado';
-            case UPLOAD_ERR_NO_TMP_DIR:
-                return 'Diretório temporário ausente';
-            case UPLOAD_ERR_CANT_WRITE:
-                return 'Falha ao escrever o arquivo no disco';
-            case UPLOAD_ERR_EXTENSION:
-                return 'Uma extensão PHP interrompeu o upload do arquivo';
-            default:
-                return 'Erro desconhecido';
-        }
-    }
     ?>
 
     <body class="bg-gray-100 text-gray-800 dark:bg-[#18181B] dark:text-white">

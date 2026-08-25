@@ -70,6 +70,16 @@
     exit;
   }
 
+  // Preview ao vivo do painel (campanha_novo*.php): sobrepõe dados ainda não
+  // salvos vindos da sessão, só quando ?preview=1 E a sessão é de admin.
+  // Não afeta nenhum visitante normal em nenhuma hipótese.
+  if (($_GET['preview'] ?? '') === '1' && ($_SESSION['usuario']['usuario_tipo'] ?? null) == 1) {
+    $chave_preview = 'preview_campanha_' . $_SESSION['usuario']['usuario_id'] . '_' . $id;
+    if (!empty($_SESSION[$chave_preview]) && is_array($_SESSION[$chave_preview])) {
+      $campanhas[0] = array_merge($campanhas[0], $_SESSION[$chave_preview]);
+    }
+  }
+
   // Busca apenas alguns números disponíveis para exibição (não todos)
   $t2 = marcar_tempo('obterNumerosDisponiveis');
   $numeros_disponiveis = obterNumerosDisponiveis($conn, $id, 50);
@@ -716,9 +726,9 @@ $numeros_disponiveis = count_obterNumerosDisponiveis($conn, $id);
 marcar_tempo('count_obterNumerosDisponiveis', $t4);
 $compra_minima = intval($campanhas[0]['compra_minima']);
 $quantidade_total = intval($campanhas[0]['quantidade_numeros']);
-$t5 = marcar_tempo('getTotalNumerosVendidos');
-$numeros_vendidos = getTotalNumerosVendidos($conn, $id);
-marcar_tempo('getTotalNumerosVendidos', $t5);
+$t5 = marcar_tempo('obtemTotalNumerosVendidos');
+$numeros_vendidos = obtemTotalNumerosVendidos($conn, $id);
+marcar_tempo('obtemTotalNumerosVendidos', $t5);
 $t6 = marcar_tempo('listaPedidos');
 $pedidos = listaPedidos($conn, NULL, NULL, $id, NULL, NULL, 1);
 marcar_tempo('listaPedidos', $t6);

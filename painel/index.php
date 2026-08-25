@@ -7,7 +7,7 @@ require("header.php");
 date_default_timezone_set('America/Sao_Paulo');
 
 // Função auxiliar para definir datas do filtro
-function getDatasFiltro($filtro, $dataInicio = null, $dataFim = null)
+function obtemDatasFiltro($filtro, $dataInicio = null, $dataFim = null)
 {
     $hoje = date('Y-m-d');
     $agora = date('Y-m-d 23:59:59');
@@ -61,7 +61,7 @@ $dataFim = isset($_GET['data_fim']) ? $_GET['data_fim'] : date('Y-m-d');
 $horaInicio = isset($_GET['hora_inicio']) ? $_GET['hora_inicio'] : '00:00';
 $horaFim = isset($_GET['hora_fim']) ? $_GET['hora_fim'] : '23:59';
 
-$datas = getDatasFiltro($filtro, $dataInicio, $dataFim);
+$datas = obtemDatasFiltro($filtro, $dataInicio, $dataFim);
 
 // Buscar dados com o filtro
 $campanhas = listaCampanhas($conn, NULL, NULL, NULL, NULL, NULL, NULL, $datas['inicio'], $datas['fim']);

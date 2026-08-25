@@ -1,16 +1,13 @@
 <?php
-function listaPedidos($conn, $pedido_id = null, $cliente_id = null, $campanha_id = null, $data_inicio = null, $data_fim = null, $status = null, $metodo = null, $numero_cota = null, $limite = null, $pular = null, $nome_cliente = null, $afiliado_id = null) {
-    // Início da query
 
-    $sql = "SELECT lista_pedidos.*, 
-                   cliente.nome AS cliente_nome, cliente.email AS cliente_email, cliente.telefone AS cliente_telefone, 
-                   campanha.nome AS campanha_nome, campanha.descricao AS campanha_descricao
-            FROM lista_pedidos 
-            LEFT JOIN clientes cliente ON lista_pedidos.cliente_id = cliente.id 
-            LEFT JOIN campanhas campanha ON lista_pedidos.campanha_id = campanha.id 
-            WHERE 1=1";
+/**
+ * Monta os fragmentos "AND ..." dos filtros de lista_pedidos que são
+ * idênticos entre listaPedidos() e listaVendasAfiliados() (todos exceto
+ * status e metodo, que cada uma trata de forma diferente hoje).
+ */
+function montaFiltrosComunsPedidos($conn, $pedido_id, $cliente_id, $campanha_id, $data_inicio, $data_fim, $numero_cota, $nome_cliente, $afiliado_id) {
+    $sql = '';
 
-    // Aplicação dos filtros
     if (!empty($pedido_id)) {
         $sql .= " AND lista_pedidos.id = " . mysqli_real_escape_string($conn, $pedido_id);
     }
@@ -49,6 +46,27 @@ function listaPedidos($conn, $pedido_id = null, $cliente_id = null, $campanha_id
         }
         $sql .= " AND lista_pedidos.data_criacao <= '" . mysqli_real_escape_string($conn, $data_fim) . "'";
     }
+    if (!empty($nome_cliente)) {
+        $sql .= " AND LOWER(cliente.nome) LIKE '%" . strtolower(mysqli_real_escape_string($conn, $nome_cliente)) . "%'";
+    }
+    if (!empty($afiliado_id)) {
+        $sql .= " AND lista_pedidos.afiliado_id = " . mysqli_real_escape_string($conn, $afiliado_id);
+    }
+
+    return $sql;
+}
+
+function listaPedidos($conn, $pedido_id = null, $cliente_id = null, $campanha_id = null, $data_inicio = null, $data_fim = null, $status = null, $metodo = null, $numero_cota = null, $limite = null, $pular = null, $nome_cliente = null, $afiliado_id = null) {
+    $sql = "SELECT lista_pedidos.*,
+                   cliente.nome AS cliente_nome, cliente.email AS cliente_email, cliente.telefone AS cliente_telefone,
+                   campanha.nome AS campanha_nome, campanha.descricao AS campanha_descricao
+            FROM lista_pedidos
+            LEFT JOIN clientes cliente ON lista_pedidos.cliente_id = cliente.id
+            LEFT JOIN campanhas campanha ON lista_pedidos.campanha_id = campanha.id
+            WHERE 1=1";
+
+    $sql .= montaFiltrosComunsPedidos($conn, $pedido_id, $cliente_id, $campanha_id, $data_inicio, $data_fim, $numero_cota, $nome_cliente, $afiliado_id);
+
     if ($status !== null && $status !== '' && is_numeric($status)) {
         $sql .= " AND lista_pedidos.status = " . mysqli_real_escape_string($conn, $status);
     }
@@ -57,22 +75,12 @@ function listaPedidos($conn, $pedido_id = null, $cliente_id = null, $campanha_id
         $sql .= " AND lista_pedidos.metodo_pagamento = '" . mysqli_real_escape_string($conn, $metodo) . "'";
     }
 
-
-    if (!empty($nome_cliente)) {
-        $sql .= " AND LOWER(cliente.nome) LIKE '%" . strtolower(mysqli_real_escape_string($conn, $nome_cliente)) . "%'";
-
-    }
-
-    if (!empty($afiliado_id)) {
-        $sql .= " AND lista_pedidos.afiliado_id = " . mysqli_real_escape_string($conn, $afiliado_id);
-
-    }
     $sql .= " ORDER BY lista_pedidos.data_criacao DESC";
     if ($limite !== null && $pular !== null ) {
         $sql .= " LIMIT " . intval($limite) . " OFFSET " . intval($pular);
     }
     $result = mysqli_query($conn, $sql);
-    
+
     if ($result) {
         $pedidos = [];
         while ($row = mysqli_fetch_assoc($result)) {
@@ -85,76 +93,32 @@ function listaPedidos($conn, $pedido_id = null, $cliente_id = null, $campanha_id
 }
 
 function listaVendasAfiliados($conn, $pedido_id = null, $cliente_id = null, $campanha_id = null, $data_inicio = null, $data_fim = null, $status = null, $metodo = null, $numero_cota = null, $limite = null, $pular = null, $nome_cliente = null, $afiliado_id = null) {
-    // Início da query
-
     $sql = "SELECT SUM(valor_total) AS valor_total
-            FROM lista_pedidos 
-            LEFT JOIN clientes cliente ON lista_pedidos.cliente_id = cliente.id 
-            LEFT JOIN campanhas campanha ON lista_pedidos.campanha_id = campanha.id 
+            FROM lista_pedidos
+            LEFT JOIN clientes cliente ON lista_pedidos.cliente_id = cliente.id
+            LEFT JOIN campanhas campanha ON lista_pedidos.campanha_id = campanha.id
             WHERE 1=1";
 
-    // Aplicação dos filtros
-    if (!empty($pedido_id)) {
-        $sql .= " AND lista_pedidos.id = " . mysqli_real_escape_string($conn, $pedido_id);
-    }
-    if (!empty($cliente_id)) {
-        $sql .= " AND lista_pedidos.cliente_id = " . mysqli_real_escape_string($conn, $cliente_id);
-    }
-    if (!empty($campanha_id) && is_numeric($campanha_id)) {
-        $sql .= " AND lista_pedidos.campanha_id = " . mysqli_real_escape_string($conn, $campanha_id);
-    }
-    if (!empty($numero_cota) && is_numeric($numero_cota)) {
-        // Busca por número de cota considerando zeros à esquerda
-        // Primeiro, converte para inteiro para remover zeros à esquerda
-        $numero_sem_zero = intval($numero_cota);
-        // Busca por número exato dentro da lista separada por vírgula (evita falso positivo por substring)
-        $sql .= " AND (FIND_IN_SET('" . mysqli_real_escape_string($conn, $numero_cota) . "', lista_pedidos.numeros_pedido)
-                  OR FIND_IN_SET('" . mysqli_real_escape_string($conn, $numero_sem_zero) . "', lista_pedidos.numeros_pedido))";
-    }
-    if (!empty($data_inicio)) {
-        // Converte formato ISO 8601 (T) para espaço se necessário
-        $data_inicio = str_replace('T', ' ', $data_inicio);
-        // Se não tem hora especificada, adiciona 00:00:00
-        if (strlen($data_inicio) == 10) {
-            $data_inicio .= ' 00:00:00';
-        }
-        $sql .= " AND lista_pedidos.data_criacao >= '" . mysqli_real_escape_string($conn, $data_inicio) . "'";
-    }
-    if (!empty($data_fim)) {
-        // Converte formato ISO 8601 (T) para espaço se necessário
-        $data_fim = str_replace('T', ' ', $data_fim);
-        // Se não tem hora especificada, adiciona 23:59:59
-        if (strlen($data_fim) == 10) {
-            $data_fim .= ' 23:59:59';
-        } else if (strlen($data_fim) == 16) {
-            // Se tem apenas hora e minuto, adiciona :00
-            $data_fim .= ':00';
-        }
-        $sql .= " AND lista_pedidos.data_criacao <= '" . mysqli_real_escape_string($conn, $data_fim) . "'";
-    }
-    if (!empty($status) && is_numeric($status)) {
+    $sql .= montaFiltrosComunsPedidos($conn, $pedido_id, $cliente_id, $campanha_id, $data_inicio, $data_fim, $numero_cota, $nome_cliente, $afiliado_id);
+
+    // CORRIGIDO (2026-08-24): filtros alinhados com listaPedidos() — status=0 (pendente)
+    // deixou de ser tratado como "sem filtro", e metodo passou a comparar como texto
+    // (metodo_pagamento é uma coluna de texto, nunca numérica). Nenhum chamador atual
+    // passava status=0 ou metodo, então isso não muda o comportamento de ninguém hoje.
+    if ($status !== null && $status !== '' && is_numeric($status)) {
         $sql .= " AND lista_pedidos.status = " . mysqli_real_escape_string($conn, $status);
     }
-    if (!empty($metodo) && is_numeric($metodo)) {
-        $sql .= " AND lista_pedidos.metodo_pagamento = " . mysqli_real_escape_string($conn, $metodo);
+    if (!empty($metodo)) {
+        $metodo = trim($metodo);
+        $sql .= " AND lista_pedidos.metodo_pagamento = '" . mysqli_real_escape_string($conn, $metodo) . "'";
     }
 
-    if (!empty($nome_cliente)) {
-        $sql .= " AND LOWER(cliente.nome) LIKE '%" . strtolower(mysqli_real_escape_string($conn, $nome_cliente)) . "%'";
-
-    }
-
-    if (!empty($afiliado_id)) {
-        $sql .= " AND lista_pedidos.afiliado_id = " . mysqli_real_escape_string($conn, $afiliado_id);
-
-    }
     $sql .= " ORDER BY lista_pedidos.data_criacao DESC";
-    // echo $sql;
     if ($limite !== null && $pular !== null ) {
         $sql .= " LIMIT " . intval($limite) . " OFFSET " . intval($pular);
     }
     $result = mysqli_query($conn, $sql);
-    
+
     if ($result) {
         $pedidos = [];
         while ($row = mysqli_fetch_assoc($result)) {
@@ -166,9 +130,17 @@ function listaVendasAfiliados($conn, $pedido_id = null, $cliente_id = null, $cam
     }
 }
 
-function criarPedido($conn, $cliente_id, $campanha_id, $afiliado_id, $quantidade, $valor_total, $status, $data_criacao, $data_atualizacao, $nome_produto, $token_pedido, $numeros_pedido, $metodo_pagamento = null, $expiracao_pedido = null, $codigo_pix = null, $qrcode_pix = null, $id_mp = null, $valor_desconto = null, $codigo_pacote_roleta = null, $quantidade_giros_roleta = null, $codigo_pacote_raspadinha = null, $quantidade_raspadinhas = null, $tipo_jogo = null)
+/**
+ * Cria um pedido em lista_pedidos a partir de um array associativo de dados.
+ * Chaves aceitas (obrigatórias, salvo indicação): cliente_id, campanha_id, afiliado_id,
+ * quantidade, valor_total, data_criacao, data_atualizacao, nome_produto, token_pedido,
+ * numeros_pedido, e opcionais (default null): metodo_pagamento, expiracao_pedido,
+ * codigo_pix, qrcode_pix, id_mp, valor_desconto, codigo_pacote_roleta,
+ * quantidade_giros_roleta, codigo_pacote_raspadinha, quantidade_raspadinhas, tipo_jogo.
+ * O pedido é sempre criado com status = 0 (pendente), independente do que for passado.
+ */
+function criarPedido($conn, array $dados)
 {
-    // Inserir pedido
     $query = "INSERT INTO lista_pedidos (
         cliente_id,
         campanha_id,
@@ -194,7 +166,30 @@ function criarPedido($conn, $cliente_id, $campanha_id, $afiliado_id, $quantidade
         tipo_jogo
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     $stmt = $conn->prepare($query);
+
+    $cliente_id = $dados['cliente_id'];
+    $campanha_id = $dados['campanha_id'];
+    $afiliado_id = $dados['afiliado_id'];
+    $quantidade = $dados['quantidade'];
+    $valor_total = $dados['valor_total'];
     $status = 0; // pendente
+    $data_criacao = $dados['data_criacao'];
+    $data_atualizacao = $dados['data_atualizacao'];
+    $nome_produto = $dados['nome_produto'];
+    $token_pedido = $dados['token_pedido'];
+    $numeros_pedido = $dados['numeros_pedido'];
+    $metodo_pagamento = $dados['metodo_pagamento'] ?? null;
+    $expiracao_pedido = $dados['expiracao_pedido'] ?? null;
+    $codigo_pix = $dados['codigo_pix'] ?? null;
+    $qrcode_pix = $dados['qrcode_pix'] ?? null;
+    $id_mp = $dados['id_mp'] ?? null;
+    $valor_desconto = $dados['valor_desconto'] ?? null;
+    $codigo_pacote_roleta = $dados['codigo_pacote_roleta'] ?? null;
+    $quantidade_giros_roleta = $dados['quantidade_giros_roleta'] ?? null;
+    $codigo_pacote_raspadinha = $dados['codigo_pacote_raspadinha'] ?? null;
+    $quantidade_raspadinhas = $dados['quantidade_raspadinhas'] ?? null;
+    $tipo_jogo = $dados['tipo_jogo'] ?? null;
+
     $stmt->bind_param(
         "iiisdsssssssssssssssss",
         $cliente_id,
@@ -221,7 +216,7 @@ function criarPedido($conn, $cliente_id, $campanha_id, $afiliado_id, $quantidade
         $tipo_jogo
     );
 
-    if ($stmt->execute()) 
+    if ($stmt->execute())
     {
         $pedido_id = $stmt->insert_id; // Obtém o ID do pedido recém-criado
         return $pedido_id;
@@ -266,7 +261,7 @@ function criarPedido($conn, $cliente_id, $campanha_id, $afiliado_id, $quantidade
         return mysqli_query($conn, $query);
     }
 
-    function getPedido($conn, $pedido_id) {
+    function buscaPedido($conn, $pedido_id) {
         $query = "SELECT 
                     p.*,
                     c.nome as cliente_nome,
@@ -433,7 +428,7 @@ function criarPedido($conn, $cliente_id, $campanha_id, $afiliado_id, $quantidade
         return $stmt->execute();
     }
 
-    function getPedidoPorToken($conn, $token) {
+    function buscaPedidoPorToken($conn, $token) {
         $token = mysqli_real_escape_string($conn, $token);
         $sql = "SELECT * FROM lista_pedidos WHERE token_pedido = '$token' LIMIT 1";
         $res = mysqli_query($conn, $sql);

@@ -16,94 +16,13 @@ require __DIR__ . '/includes/url_helpers.php'; // Helper para URLs de imagens
 
 $config = listaInformacoes($conn);
 
-if (session_status() == PHP_SESSION_NONE) {
-    session_start();
-}
-
-// Verificar se o usuário está logado
-if (!isset($_SESSION['usuario'])) {
-    header("Location: ../login.php");
-    exit;
-}
-
-
-if ($_SESSION['usuario']['usuario_tipo'] != 2) {
-    header("Location: ../login.php"); // Redireciona afiliados para sua área
-    exit;
-}
-
-// Lista de páginas restritas apenas para administradores
-$admin_pages = [
-    'index.php',
-    'campanhas.php',
-    'campanha.php',
-    'pedidos.php',
-    'pedido.php',
-    'clientes.php',
-    'cliente.php',
-    'usuarios.php',
-    'usuario.php',
-    'relatorios.php',
-    'configuracoes.php'
-];
-
-// Lista de páginas restritas apenas para afiliados
-$affiliate_pages = [
-    'afiliados.php',
-    'configuracoes_afiliado.php'
-];
-
-// pega o nome do arquivo atual
-$current_page = basename($_SERVER['PHP_SELF']);
-
-// Verificar permissões - só admins podem acessar o painel
-// var_dump($_SESSION['usuario']['usuario_tipo']);
-//       die('------1aa2');
-// if ($_SESSION['usuario']['usuario_tipo'] != 1) { // Não é admin
-//     redirectToCorrectSubdomain('afiliado', '');
-//     exit;
-// }
-
+// Verificar login e permissão de afiliado (guard único, compartilhado com sidebar.php)
+require_once __DIR__ . '/auth_check.php';
 
 $current_page = basename($_SERVER['PHP_SELF'], '.php');
 $page_title = '';
 
-
-
 switch ($current_page) {
-    case 'pedidos':
-        $page_title = 'Pedidos';
-        break;
-    case 'pedido':
-        $page_title = 'Detalhes do Pedido';
-        break;
-    case 'campanhas':
-        $page_title = 'Campanhas';
-        break;
-    case 'campanha':
-        $page_title = 'Detalhes da Campanha';
-        break;
-    case 'usuarios':
-        $page_title = 'Usuários';
-        break;
-    case 'usuario':
-        $page_title = 'Detalhes do Usuário';
-        break;
-    case 'clientes':
-        $page_title = 'Clientes';
-        break;
-    case 'cliente':
-        $page_title = 'Detalhes do Cliente';
-        break;
-    case 'configuracoes':
-        $page_title = 'Configurações';
-        break;
-    case 'relatorios':
-        $page_title = 'Relatórios';
-        break;
-    case 'gerenciar_afiliados':
-        $page_title = 'Afiliados';
-        break;
     case 'afiliado_relatorio':
         $page_title = 'Relatório de Afiliados';
         break;
@@ -114,7 +33,6 @@ switch ($current_page) {
         $page_title = 'Dashboard';
 }
 
-$config = listaInformacoes($conn);
 $isDarkMode = $config['tema'] == 'escuro';
 
 
@@ -127,7 +45,7 @@ $isDarkMode = $config['tema'] == 'escuro';
 <head>
     <title><?=$page_title . ' - ' . $config['titulo'];?></title>
     <meta charset="UTF-8">
-    <link rel="icon" type="image/png" href="<?php echo resolveImageUrl($config['logo']); ?>">
+    <link rel="icon" type="image/png" href="<?php echo obtemUrlImagem($config['logo']); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <script>
         
@@ -183,13 +101,6 @@ $isDarkMode = $config['tema'] == 'escuro';
             </h1>
         </div>
         <div class="flex items-center space-x-4">
-            <!-- Botão Dark Mode -->
-            <!-- <button onclick="mudarModo()" class="text-white hover:text-green-500 p-2 rounded-full" title="Alternar Modo Escuro"> -->
-            <!-- <i class="fas fa-moon dark:text-yellow-300 text-gray-600 text-xl"></i> -->
-            <!-- <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                </svg> -->
-            </button>
             <div class="flex items-center space-x-2">
                 <span class="hidden md:inline text-sm font-medium text-gray-700 dark:text-gray-300">
                     <?= htmlspecialchars($_SESSION['usuario']['usuario_tipo'] == 2 ? 'Afiliado' : 'Admin') ?>
@@ -199,7 +110,7 @@ $isDarkMode = $config['tema'] == 'escuro';
                 </span>
                 <?php
                 if (!empty($_SESSION['usuario']['usuario_avatar'])): ?>
-                    <img src="<?php echo resolveImageUrl($_SESSION['usuario']['usuario_avatar']); ?>" alt="Foto do usuário"
+                    <img src="<?php echo obtemUrlImagem($_SESSION['usuario']['usuario_avatar']); ?>" alt="Foto do usuário"
                         class="w-8 h-8 rounded-full object-cover border-2 border-purple-600"
                         onerror="this.src='../<?= htmlspecialchars($_SESSION['usuario']['usuario_avatar']) ?>'; this.onerror=null;">
                 <?php else: ?>
@@ -214,64 +125,3 @@ $isDarkMode = $config['tema'] == 'escuro';
 </body>
 
 </html>
-<script>
-    function habilitaCampo(input, campo)
-    {
-        // Verifica e aplica o estado inicial
-        const checkbox = $('#'+input);
-        const targetField = $('#'+campo);
-        
-        if (!checkbox.is(':checked')) {
-            targetField.hide();
-        } else {
-            targetField.show();
-        }
-
-        // Adiciona o listener para mudanças
-        checkbox.on('change', function()
-        {
-            if ($(this).is(':checked')) {
-                targetField.show('');
-            } else {
-                targetField.hide('');
-            }
-        });
-    }
-   
-document.addEventListener('DOMContentLoaded', function() {
-
-    habilitaCampo('habilitar_grupos', 'link_grupo');
-    habilitaCampo('habilitar_fale_conosco', 'link_fale_conosco');
-
-    // Inicializa os campos de gateway de pagamento
-    habilitaCampo('habilitar_mercadopago', 'mercadopago_token_acesso');
-    habilitaCampo('habilitar_pay2m', 'pay2m_client_key');
-    habilitaCampo('habilitar_pay2m', 'pay2m_client_secret');
-    habilitaCampo('habilitar_paggue', 'paggue_client_key');
-    habilitaCampo('habilitar_paggue', 'paggue_client_secret');
-
-    // Inicializa os campos de integração
-    habilitaCampo('habilitar_api_facebook', 'token_facebook');
-    habilitaCampo('habilitar_api_tiktok', 'token_tiktok');
-    habilitaCampo('habilitar_api_kawai', 'token_kawai');
-    habilitaCampo('habilitar_google_analytics', 'token_google_analytics');
-    habilitaCampo('habilitar_utmify', 'token_utmify');
-
-    // Força a verificação inicial de todos os campos
-    $('input[type="checkbox"]').each(function() {
-        const checkbox = $(this);
-        const id = checkbox.attr('id');
-        if (id) {
-            const targetId = id.replace('habilitar_', '');
-            if ($('#' + targetId).length) {
-                if (checkbox.is(':checked')) {
-                    $('#' + targetId).show();
-                } else {
-                    $('#' + targetId).hide();
-                }
-            }
-        }
-    });
-});
-</script>
-

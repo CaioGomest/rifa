@@ -35,10 +35,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $arquivo = $_FILES['imagem_principal'];
         $extensao = strtolower(pathinfo($arquivo['name'], PATHINFO_EXTENSION));
         
-        if (in_array($extensao, ['jpg', 'jpeg', 'png', 'gif'])) {
+        if (in_array($extensao, ['jpg', 'jpeg', 'png', 'gif']) && @getimagesize($arquivo['tmp_name']) !== false) {
             $nome_arquivo = 'principal_' . $id . '_' . time() . '.' . $extensao;
             $caminho_completo = $upload_dir . $nome_arquivo;
-            
+
             if (move_uploaded_file($arquivo['tmp_name'], $caminho_completo)) {
                 // Remover imagem anterior se existir
                 if (!empty($campanha['caminho_imagem'])) {
@@ -72,10 +72,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $arquivo = $_FILES['imagem_capa'];
         $extensao = strtolower(pathinfo($arquivo['name'], PATHINFO_EXTENSION));
         
-        if (in_array($extensao, ['jpg', 'jpeg', 'png', 'gif'])) {
+        if (in_array($extensao, ['jpg', 'jpeg', 'png', 'gif']) && @getimagesize($arquivo['tmp_name']) !== false) {
             $nome_arquivo = 'capa_' . $id . '_' . time() . '.' . $extensao;
             $caminho_completo = $upload_dir . $nome_arquivo;
-            
+
             if (move_uploaded_file($arquivo['tmp_name'], $caminho_completo)) {
                 // Remover imagem anterior se existir
                 if (!empty($campanha['imagem_capa'])) {
@@ -118,10 +118,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($_FILES['galeria']['error'][$key] === UPLOAD_ERR_OK) {
                 $extensao = strtolower(pathinfo($_FILES['galeria']['name'][$key], PATHINFO_EXTENSION));
                 
-                if (in_array($extensao, ['jpg', 'jpeg', 'png', 'gif'])) {
+                if (in_array($extensao, ['jpg', 'jpeg', 'png', 'gif']) && @getimagesize($tmp_name) !== false) {
                     $nome_arquivo = 'galeria_' . $id . '_' . time() . '_' . $key . '.' . $extensao;
                     $caminho_completo = $upload_dir . $nome_arquivo;
-                    
+
                     if (move_uploaded_file($tmp_name, $caminho_completo)) {
                         $galeria_atual[] = 'uploads/campanhas/' . $nome_arquivo;
                         $novas_imagens_adicionadas = true;
@@ -204,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div id="preview-principal" class="mb-4">
                             <?php if (!empty($campanha['caminho_imagem'])): ?>
                                 <div class="relative inline-block group">
-                                    <img src="<?= resolveImageUrl($campanha['caminho_imagem']) ?>" 
+                                    <img src="<?= obtemUrlImagem($campanha['caminho_imagem']) ?>" 
                                          alt="Imagem principal atual" 
                                          class="max-w-xs rounded-lg shadow-md"
                                          onerror="this.src='../<?= htmlspecialchars($campanha['caminho_imagem']) ?>'; this.onerror=null;">
@@ -242,7 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div id="preview-capa" class="mb-4">
                             <?php if (!empty($campanha['imagem_capa'])): ?>
                                 <div class="relative inline-block group">
-                                    <img src="<?= resolveImageUrl($campanha['imagem_capa']) ?>" 
+                                    <img src="<?= obtemUrlImagem($campanha['imagem_capa']) ?>" 
                                          alt="Imagem de capa atual" 
                                          class="max-w-xs rounded-lg shadow-md"
                                          onerror="this.src='../<?= htmlspecialchars($campanha['imagem_capa']) ?>'; this.onerror=null;">
@@ -284,7 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     <?php foreach (explode(',', $campanha['galeria_imagens']) as $index => $img): ?>
                                         <?php if (!empty(trim($img))): ?>
                                             <div class="relative group galeria-item" data-img="<?= htmlspecialchars(trim($img)) ?>">
-                                                <img src="<?= resolveImageUrl(trim($img)) ?>" 
+                                                <img src="<?= obtemUrlImagem(trim($img)) ?>" 
                                                      alt="Imagem da galeria" 
                                                      class="w-full h-32 object-cover rounded-lg shadow-md"
                                                      onerror="this.src='../<?= htmlspecialchars(trim($img)) ?>'; this.onerror=null;">

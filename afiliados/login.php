@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <link rel="icon" type="image/png" href="<?php echo resolveImageUrl($config['logo']); ?>">
+    <link rel="icon" type="image/png" href="<?php echo obtemUrlImagem($config['logo']); ?>">
     <title><?php echo $config['titulo']; ?> - Login</title> 
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             <?php
             // Resolve a URL da logo
-            $logoUrl = resolveImageUrl($config['login_image']);
+            $logoUrl = obtemUrlImagem($config['login_image']);
             $logoPath = "../".$config['login_image'];
             $isFileExists = is_file($logoPath);
             ?>

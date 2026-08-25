@@ -1,7 +1,5 @@
 <?php
 
-use phpDocumentor\Reflection\DocBlock\Tags\Var_;
-
 require("header.php");
 require_once("../functions/functions_clientes.php");
 
@@ -15,11 +13,8 @@ $acao = $_GET['acao'] ?? '';
 // Se tiver ID, é edição
 if (isset($_GET['id'])) {
     $id = $_GET['id'];
-    $cliente = getCliente($conn, $id);
-    
-    // Debug
-    error_log("Dados do cliente: " . print_r($cliente, true));
-    
+    $cliente = buscaCliente($conn, $id);
+
     if (!$cliente) {
         header("Location: clientes.php");
         exit;
@@ -32,17 +27,10 @@ if (isset($_GET['id'])) {
         unset($nomes[0]);
         $sobrenome = implode(' ', $nomes);
     }
-    
-    // Debug
-    error_log("Nome: " . $nome);
-    error_log("Sobrenome: " . $sobrenome);
 }
 
 // Processar o formulário quando enviado
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Debug
-    error_log("Dados do POST: " . print_r($_POST, true));
-    
     $telefone_digitado = preg_replace('/\D/', '', trim($_POST['telefone'] ?? ''));
     $dados = [
         'nome' => trim($_POST['nome'] . ' ' . $_POST['sobrenome']),
@@ -50,9 +38,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'telefone' => normalizarTelefoneComDDI($telefone_digitado),
         'cpf' => trim($_POST['cpf'] ?? '')
     ];
-    
-    // Debug
-    error_log("Dados para atualização: " . print_r($dados, true));
 
     // Validações básicas
     if (empty($dados['nome'])) {

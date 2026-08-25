@@ -115,12 +115,6 @@ $total_paginas = ceil($total_registros / $limite);
                     </form>
                 </div>
 
-                <!--<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">-->
-                <!--    <button class="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 w-full sm:w-auto">-->
-                <!--        Exportar Clientes-->
-                <!--    </button>-->
-                <!--</div>-->
-
                 <!-- Tabela de Clientes -->
                 <div class="bg-white dark:bg-[#27272A] rounded-lg shadow overflow-hidden">
                     <div class="overflow-x-auto">

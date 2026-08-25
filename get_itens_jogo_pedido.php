@@ -6,9 +6,24 @@ header('Content-Type: application/json');
 
 $pedido_id = isset($_GET['pedido_id']) ? intval($_GET['pedido_id']) : 0;
 $tipo = isset($_GET['tipo']) ? $_GET['tipo'] : '';
+$token = isset($_GET['token']) ? trim($_GET['token']) : '';
 
 if (!$pedido_id || !in_array($tipo, ['roleta', 'raspadinha'])) {
     echo json_encode(['error' => 'Parâmetros inválidos']);
+    exit;
+}
+
+// CORRIGIDO (2026-08-24): endpoint não exigia token — pedido_id alheio (sequencial,
+// fácil de adivinhar) bastava para ler saldo de giros/raspadinhas de outro cliente.
+// pagamento.php já envia o token em toda chamada — agora é obrigatório. Ver
+// achado em documentacao/PLANO_REFATORACAO_V2.md.
+if ($token === '') {
+    echo json_encode(['error' => 'Token do pedido é obrigatório']);
+    exit;
+}
+$pedido = buscaPedidoPorToken($conn, $token);
+if (!$pedido || intval($pedido['id']) !== $pedido_id) {
+    echo json_encode(['error' => 'Token inválido']);
     exit;
 }
 

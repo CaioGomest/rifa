@@ -14,17 +14,22 @@ if (!$pedido_id || !in_array($tipo, ['roleta', 'raspadinha'])) {
     exit;
 }
 
-// Opcional: valida token do pedido
-if (!empty($token)) {
-    $pedido = getPedidoPorToken($conn, $token);
-    if (!$pedido || intval($pedido['id']) !== $pedido_id) {
-        echo json_encode(['success' => false, 'message' => 'Token inválido']);
-        exit;
-    }
-    if (intval($pedido['status']) !== 1) {
-        echo json_encode(['success' => false, 'message' => 'Pedido não está pago']);
-        exit;
-    }
+// CORRIGIDO (2026-08-24): token era opcional, então bastava enviar um pedido_id
+// alheio (sequencial, fácil de adivinhar) para consumir giros/raspadinhas de
+// outro cliente. pagamento.php já envia o token em toda chamada — agora é
+// obrigatório. Ver achado em documentacao/PLANO_REFATORACAO_V2.md.
+if (empty($token)) {
+    echo json_encode(['success' => false, 'message' => 'Token do pedido é obrigatório']);
+    exit;
+}
+$pedido = buscaPedidoPorToken($conn, $token);
+if (!$pedido || intval($pedido['id']) !== $pedido_id) {
+    echo json_encode(['success' => false, 'message' => 'Token inválido']);
+    exit;
+}
+if (intval($pedido['status']) !== 1) {
+    echo json_encode(['success' => false, 'message' => 'Pedido não está pago']);
+    exit;
 }
 
 // Garante que pedido existe e está pago

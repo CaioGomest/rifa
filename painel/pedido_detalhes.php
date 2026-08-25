@@ -7,7 +7,7 @@ if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     exit;
 }
 
-$pedido = getPedido($conn, $_GET['id']);
+$pedido = buscaPedido($conn, $_GET['id']);
 if (!$pedido) {
     header('Location: pedidos.php');
     exit;

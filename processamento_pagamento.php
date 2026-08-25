@@ -2,7 +2,6 @@
     require_once('conexao.php');
     require_once('gateway/mercadopago_pix.php');
     require_once('gateway/pay2m_pix.php');
-    require_once('gateway/paggue_pix.php');
     require_once('gateway/efipay_pix.php');
     require 'functions/functions_sistema.php';
     require 'functions/functions_usuarios.php';
@@ -11,7 +10,11 @@
     require 'functions/functions_pedidos.php';
     require 'functions/functions_sorteio.php';
 
-    function date_brazil($format, $timestamp = NULL)
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    function dataBrasil($format, $timestamp = NULL)
     {
         $timestamp = ($timestamp ? $timestamp : 'now');
         $timestamp = (is_numeric($timestamp) ? date('Y-m-d H:i:s', $timestamp) : $timestamp);
@@ -21,7 +24,7 @@
         return $date->format($format);
     }
 
-    function redirect_erro_campanha($campanha_id, $mensagem)
+    function redirecionaErroCampanha($campanha_id, $mensagem)
     {
         if ($campanha_id) {
             header("Location: campanha.php?id=" . $campanha_id . "&alert_message=" . urlencode($mensagem) . "&alert_type=error");
@@ -31,7 +34,7 @@
         exit;
     }
 
-    function get_client_ip()
+    function obterIpCliente()
     {
         $keys = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'];
         foreach ($keys as $key) {
@@ -64,7 +67,7 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
         $documento = (string)$cliente[0]['cpf'];
     }
 
-    $ip = get_client_ip();
+    $ip = obterIpCliente();
 
     $payload = [
         'orderId' => (string)$pedido_id,
@@ -150,7 +153,7 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
     return $response;
 }
 
-    function friendly_error_message($rawMessage)
+    function mensagemErroAmigavel($rawMessage)
     {
         $raw = strtolower((string)$rawMessage);
         // Erros técnicos comuns de gateway/rede/bibliotecas
@@ -205,6 +208,14 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
         if (!$campanha_id || !$valor_total || !$cliente_id)
             throw new Exception("Dados incompletos para processamento.");
 
+        // CORRIGIDO (2026-08-24): cliente_id vinha só do POST, sem checar se pertence
+        // ao cliente logado na sessão atual — um POST forjado podia gerar pedidos em
+        // nome de qualquer cliente_id existente. Agora exige que o cliente_id informado
+        // seja exatamente o da sessão de cliente atual.
+        if (empty($_SESSION['usuario']['cliente_id']) || intval($_SESSION['usuario']['cliente_id']) !== $cliente_id) {
+            throw new Exception("Sessão de cliente inválida.");
+        }
+
         // Se for um jogo (roleta ou raspadinha), processar de forma diferente
         if ($tipo_jogo && in_array($tipo_jogo, ['roleta', 'raspadinha'])) {
         $campanha = listaCampanhas($conn, $campanha_id);
@@ -219,11 +230,28 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
         
         // Criar pedido para o jogo
         $token_pedido = bin2hex(random_bytes(16));
-        $data_criacao = date_brazil('Y-m-d H:i:s');
+        $data_criacao = dataBrasil('Y-m-d H:i:s');
         $data_atualizacao = $data_criacao;
         $expiration_minutes = 30;
         
-        $pedido_id = criarPedido($conn, $cliente_id, $campanha_id, null, 1, $valor_total, 0, $data_criacao, $data_criacao, $nome_produto, $token_pedido, '', null, $expiration_minutes, null, null, null, null, null, $tipo_jogo);
+        // CORRIGIDO (2026-08-24): a chamada original (posicional) desta função tinha um
+        // bug de desalinhamento de argumentos — faltavam 3 argumentos antes de $tipo_jogo,
+        // então seu valor caía no parâmetro quantidade_giros_roleta e a coluna tipo_jogo
+        // ficava sempre null. Detalhe do achado e do impacto em documentacao/PLANO_REFATORACAO_V2.md.
+        $pedido_id = criarPedido($conn, [
+            'cliente_id' => $cliente_id,
+            'campanha_id' => $campanha_id,
+            'afiliado_id' => null,
+            'quantidade' => 1,
+            'valor_total' => $valor_total,
+            'data_criacao' => $data_criacao,
+            'data_atualizacao' => $data_criacao,
+            'nome_produto' => $nome_produto,
+            'token_pedido' => $token_pedido,
+            'numeros_pedido' => '',
+            'expiracao_pedido' => $expiration_minutes,
+            'tipo_jogo' => $tipo_jogo,
+        ]);
 
         // Salvar somente contadores dos jogos no pedido (sem itens)
         $campanha_itens = listaCampanhas($conn, $campanha_id);
@@ -259,7 +287,7 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
 
             $gerou = false;
             if (($config['habilitar_mercadopago'] == 1) && $valor_total > 0 && $config['mercadopago_token_acesso'] != '') {
-                $mercado_pago = mercadopago_generate_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
+                $mercado_pago = mercadopago_gera_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
                 if (is_array($mercado_pago) && isset($mercado_pago['order_id'])) {
                     $parametro = "order_id=" . $mercado_pago['order_id'];
                     echo '<script>window.location.href = "pagamento.php?' . $parametro . '";</script>';
@@ -268,13 +296,13 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
             }
 
             // Se não conseguir gerar PIX, voltar para a campanha com alerta
-            redirect_erro_campanha($campanha_id, 'Não foi possível gerar o PIX. Tente novamente em alguns instantes.');
+            redirecionaErroCampanha($campanha_id, 'Não foi possível gerar o PIX. Tente novamente em alguns instantes.');
         }
 
         // Validações por pacotes de jogos agora são centralizadas nos pacotes da campanha (removido uso específico)
 
         $token_pedido = bin2hex(random_bytes(16));
-        $data_criacao = date_brazil('Y-m-d H:i:s');
+        $data_criacao = dataBrasil('Y-m-d H:i:s');
         $data_atualizacao = $data_criacao;
         $campanha = listaCampanhas($conn, $campanha_id);
 
@@ -292,11 +320,11 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
 
 
         // Seleciona os números com base nas cotas premiadas
+        // (cotas_premiadas/status_cotas_premiadas não são usados por obter_numeros_com_premiadas —
+        // removidos da chamada em 2026-08-24, ver documentacao/PLANO_REFATORACAO_V2.md)
         $numeros_selecionados = obter_numeros_com_premiadas(
             $quantidade,
             $numeros_disponiveis,
-            $campanha[0]['cotas_premiadas'] ?? '',
-            $campanha[0]['status_cotas_premiadas'] ?? '',
             $campanha[0]['premio_cotas_premiadas'] ?? '',
             $campanha_id,
             $conn
@@ -308,13 +336,13 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
 
         // Se não houver números suficientes para completar o pacote, volta com alerta
         if (count($numeros_selecionados) < $quantidade) {
-            redirect_erro_campanha($campanha_id, 'Números insuficientes para o pacote selecionado.');
+            redirecionaErroCampanha($campanha_id, 'Números insuficientes para o pacote selecionado.');
         }
 
         $numeros_pedido = implode(',', $numeros_selecionados);
 
         if (empty($quantidade) || empty($valor_total)) {
-            redirect_erro_campanha($campanha_id, 'Dados inválidos para pagamento.');
+            redirecionaErroCampanha($campanha_id, 'Dados inválidos para pagamento.');
         }
 
     $afiliado_id = null;
@@ -452,7 +480,7 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
 
         $gateway_ok = false;
         if (($config['habilitar_mercadopago'] == 1) && $valor_total > 0 && $config['mercadopago_token_acesso'] != '') {
-            $mercado_pago = mercadopago_generate_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
+            $mercado_pago = mercadopago_gera_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
             if (is_array($mercado_pago) && isset($mercado_pago['order_id'])) {
                 
                     enviar_utmify_pedido(
@@ -476,7 +504,7 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
             }
         }
         if (($config['habilitar_pay2m'] == 1) && $valor_total > 0 && ($config['pay2m_client_key'] != '' || $config['pay2m_client_secret'] != '')) {
-            $pay2m = pay2m_generate_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
+            $pay2m = pay2m_gera_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
 
             if (is_array($pay2m) && isset($pay2m['order_id'])) {
                 
@@ -502,34 +530,13 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
                 exit;
             }
         }
-        if (($config['habilitar_paggue'] == 1 && $config['paggue_client_key'] != '' && $config['paggue_client_secret'] != '') && $valor_total > 0) {
-            $paggue = paggue_generate_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
-            if (is_array($paggue) && isset($paggue['id_pedido'])) {
-                
-                    // Envia evento para UTMify (PIX gerado)
-            enviar_utmify_pedido(
-                $config,
-                $pedido_id,
-                'Paggue',
-                'waiting_payment',
-                $data_criacao,
-                $cliente,
-                $campanha_id,
-                $nome_produto,
-                $quantidade,
-                $valor_total,
-                $porcentagem_comissao,
-                null,
-                null
-            );
-                
-                $parametro = "order_id=" . $paggue['id_pedido'];
-                header("Location: pagamento.php?" . $parametro);
-                exit;
-            }
-        }
+        // Integração com Paggue removida (2026-08-24): o webhook do Paggue não tinha
+        // nenhuma verificação real de autenticidade (confiava direto no status/external_id
+        // do payload recebido), permitindo marcar qualquer pedido como pago sem pagamento
+        // real. Decisão do dono do sistema: remover a integração em vez de tentar corrigir
+        // a validação sem poder testar contra o Paggue de verdade. Ver documentacao/PLANO_REFATORACAO_V2.md.
         if (($config['habilitar_efipay'] == 1) && $valor_total > 0 && ($config['efipay_client_id'] != '' && $config['efipay_client_secret'] != '' && $config['efipay_chave_pix'] != '' && $config['efipay_certificado'] != '')) {
-            $efipay = efipay_generate_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
+            $efipay = efipay_gera_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
             if (is_array($efipay) && isset($efipay['order_id'])) {
                 enviar_utmify_pedido(
                     $config,
@@ -551,17 +558,17 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
                 exit;
             } elseif (is_array($efipay) && isset($efipay['success']) && $efipay['success'] === false && isset($efipay['error'])) {
                 registrar_debug_efipay('Falha Efipay ao gerar PIX para pedido ' . $pedido_id . ': ' . (string)$efipay['error']);
-                redirect_erro_campanha($campanha_id, 'Não foi possível gerar o PIX. Tente novamente em alguns instantes.');
+                redirecionaErroCampanha($campanha_id, 'Não foi possível gerar o PIX. Tente novamente em alguns instantes.');
             }
         }
 
         // Nenhum gateway conseguiu gerar PIX
-        redirect_erro_campanha($campanha_id, 'Não foi possível gerar o PIX. Tente novamente em alguns instantes.');
+        redirecionaErroCampanha($campanha_id, 'Não foi possível gerar o PIX. Tente novamente em alguns instantes.');
 
     } catch (Throwable $e) {
-        $mensagem_amigavel = friendly_error_message($e->getMessage());
+        $mensagem_amigavel = mensagemErroAmigavel($e->getMessage());
         $campanha_id_seguro = isset($campanha_id) ? $campanha_id : 0;
-        redirect_erro_campanha($campanha_id_seguro, $mensagem_amigavel);
+        redirecionaErroCampanha($campanha_id_seguro, $mensagem_amigavel);
     }
 
 

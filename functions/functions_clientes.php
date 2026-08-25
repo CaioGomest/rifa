@@ -17,6 +17,32 @@ function normalizarTelefoneComDDI($telefone)
     return $telefone;
 }
 
+// Valida telefone brasileiro (apenas números, 10 ou 11 dígitos).
+if (!function_exists('validarTelefone')) {
+    function validarTelefone($telefone) {
+        return preg_match('/^\d{10,11}$/', $telefone);
+    }
+}
+
+// Valida formato de e-mail.
+if (!function_exists('validarEmail')) {
+    function validarEmail($email) {
+        return filter_var($email, FILTER_VALIDATE_EMAIL);
+    }
+}
+
+// Verifica se já existe um cliente com o valor exato informado num campo (email, cpf, etc.).
+if (!function_exists('verificarCampoExistente')) {
+    function verificarCampoExistente($conn, $campo, $valor) {
+        $sql = "SELECT id FROM clientes WHERE $campo = ? LIMIT 1";
+        $stmt = mysqli_prepare($conn, $sql);
+        mysqli_stmt_bind_param($stmt, "s", $valor);
+        mysqli_stmt_execute($stmt);
+        $result = mysqli_stmt_get_result($stmt);
+        return mysqli_num_rows($result) > 0;
+    }
+}
+
 function listaClientes($conn, $id = null, $nome = null, $email = null, $telefone = null, $cpf = null, $data_inicio = null, $data_fim = null, $order_by = null, $limite = null, $pular = null)
 {
     // Início da query
@@ -162,7 +188,7 @@ function buscarClientes($conn, $filtros = []) {
     }
 }
 
-function getCliente($conn, $id) {
+function buscaCliente($conn, $id) {
     $sql = "SELECT * FROM clientes WHERE id = $id";
     $result = mysqli_query($conn, $sql);
     

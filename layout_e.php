@@ -146,9 +146,6 @@ if (function_exists('registrar_debug') && function_exists('debug_esta_ativo') &&
                 <div class="barra-top">
                   de R$ <?php echo number_format($preco_unit_base, 2, ',', '.'); ?> por R$ <?php echo number_format($preco_unit_promo, 2, ',', '.'); ?>
                 </div>
-                <!-- <div class="barra-progress">
-                  <div class="barra-progress-fill" style="width: <?php echo max(0,min(100,$porcentagem_vendida)); ?>%"></div>
-                </div> -->
                 <div class="faixa-comprar" onclick="comprarPromoDestaque(<?php echo intval($pacote_destaque['quantidade_numeros']); ?>, <?php echo floatval($pacote_destaque['valor_pacote']); ?>)">
                   <span class="faixa-icon"><i class="fa-solid fa-cart-shopping"></i></span>
                   COMPRAR
@@ -177,30 +174,6 @@ if (function_exists('registrar_debug') && function_exists('debug_esta_ativo') &&
         </div>
       <?php endif; ?>
 
-      <!-- <div id="pacotesPromocionais" class="w-full px-0 mt-3 grid grid-cols-2 gap-2 items-center bg-gray-100 dark:bg-[#3F3F46] rounded-2xl p-2 secao-compra">
-        <?php
-        $pacotes_promocionais_origin = $campanhas[0]['pacote_promocional'];
-        $pacotes_promocionais_origin = json_decode($pacotes_promocionais_origin, true);
-        $limiteChips = 4;
-        $contadorChips = 0;
-        foreach ($pacotes_promocionais_origin as $pacote) {
-          if ($contadorChips >= $limiteChips) break;
-          $qtd = intval($pacote['quantidade_numeros']);
-          $beneficio_tipo = isset($pacote['beneficio_tipo']) ? $pacote['beneficio_tipo'] : '';
-          $beneficio_qtd = isset($pacote['beneficio_quantidade']) ? (int)$pacote['beneficio_quantidade'] : 0;
-          $beneficio_html = '';
-          if (!empty($beneficio_tipo) && $beneficio_qtd > 0) {
-            $beneficio_html = "<div class='mt-1'><span class='inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-yellow-400/15 dark:bg-yellow-500/20 text-yellow-600 dark:text-black ring-1 ring-yellow-400/40 dark:ring-yellow-500/40'>" .
-              ($beneficio_tipo === 'roleta'
-                ? "<i class='fa-solid fa-coins'></i> {$beneficio_qtd} " . ($beneficio_qtd > 1 ? 'Giros' : 'Giro')
-                : "<i class='fa-solid fa-ticket'></i> {$beneficio_qtd} " . ($beneficio_qtd > 1 ? 'Raspadinhas' : 'Raspadinha'))
-              . "</span></div>";
-          }
-          echo "<span style='background:#1B7A52!important;color:#ffffff!important;' class='bg-[#FACC15] text-black pacote-promocional' onclick=\"alterarQuantidadePromocional(" . $qtd . ", " . $pacote['valor_pacote'] . ", false, '" . htmlspecialchars($beneficio_tipo ?? '', ENT_QUOTES) . "', " . ($beneficio_qtd ?? 0) . ")\">" . $qtd . " por R$ " . number_format($pacote['valor_pacote'], 2, ',', '.') . $beneficio_html . "</span>";
-          $contadorChips++;
-        }
-        ?>
-      </div> -->
 
       <style>
         .pacote-promocional{text-align:center;background-color:#FACC15;color:#111217;font-size:.75rem;padding:.5rem .75rem;border-radius:.5rem;font-weight:500;cursor:pointer;width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:30px;line-height:1.2}

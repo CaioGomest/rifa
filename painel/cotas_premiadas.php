@@ -74,7 +74,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             </label>
                         </div>
                         <div>
-                            <!--<label class="block text-sm font-medium mb-1">Status das Cotas Premiadas</label>-->
                             <select id="status_cotas_premiadas" name="status_cotas_premiadas" hidden class="w-full p-2 border rounded dark:bg-[#3F3F46] dark:border-gray-600 dark:text-white">
                                 <option value="bloqueado" selected <?= $campanha['status_cotas_premiadas']==='bloqueado'?'selected':'selected' ?>>Bloqueado</option>
                             </select>

@@ -13,6 +13,12 @@ function salvarImagemPrincipal($input_name, $caminho_atual, $upload_dir)
     if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif']))
         return $caminho_atual;
 
+    // CORRIGIDO (2026-08-24): a extensão do nome do arquivo é escolhida pelo
+    // próprio usuário e não garante que o conteúdo seja realmente uma imagem —
+    // getimagesize() confirma o conteúdo antes de salvar.
+    if (@getimagesize($_FILES[$input_name]['tmp_name']) === false)
+        return $caminho_atual;
+
     $novo_nome = uniqid('img_') . '.' . $ext;
     if (move_uploaded_file($_FILES[$input_name]['tmp_name'], $upload_dir . $novo_nome))
     {
@@ -34,7 +40,7 @@ function salvarGaleriaImagens($input_name, $galeria_atual, $upload_dir)
         if ($_FILES[$input_name]['error'][$key] === UPLOAD_ERR_OK)
         {
             $ext = strtolower(pathinfo($_FILES[$input_name]['name'][$key], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif']))
+            if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif']) && @getimagesize($tmp_name) !== false)
             {
                 $novo_nome = uniqid('gallery_') . '.' . $ext;
                 if (move_uploaded_file($tmp_name, $upload_dir . $novo_nome))
@@ -62,11 +68,11 @@ function editarGaleriaImagens($input_name, $galeria_atual, $upload_dir)
         if ($_FILES[$input_name]['error'][$key] === UPLOAD_ERR_OK)
         {
             $ext = strtolower(pathinfo($_FILES[$input_name]['name'][$key], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif']))
+            if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif']) && @getimagesize($tmp_name) !== false)
             {
                 $novo_nome = uniqid('gallery_') . '.' . $ext;
                 $caminho_completo = $upload_dir . $novo_nome;
-                
+
                 if (move_uploaded_file($tmp_name, $caminho_completo))
                 {
                     $galeria_atual[] = 'uploads/campanhas/' . $novo_nome;
@@ -95,43 +101,7 @@ function editarImagemPrincipal($input_name, $caminho_atual, $upload_dir)
         return $caminho_atual;
     }
 
-    if (!file_exists($upload_dir))
-    {
-        mkdir($upload_dir, 0777, true);
-    }
-
-    $novo_nome = uniqid('img_') . '.' . $ext;
-    $caminho_completo = $upload_dir . $novo_nome;
-
-    if (move_uploaded_file($_FILES[$input_name]['tmp_name'], $caminho_completo))
-    {
-        if (!empty($caminho_atual))
-        {
-            $caminho_antigo = '../../' . $caminho_atual;
-            if (file_exists($caminho_antigo))
-            {
-                unlink($caminho_antigo);
-            }
-        }
-        return 'uploads/campanhas/' . $novo_nome;
-    }
-
-    return $caminho_atual;
-}
-function editarImagemCapa($input_name, $caminho_atual, $upload_dir)
-{
-    if (!isset($_POST[$input_name]) || $_POST[$input_name]['error'] === UPLOAD_ERR_NO_FILE)
-    {
-        return $caminho_atual;
-    }
-
-    if ($_POST[$input_name]['error'] !== UPLOAD_ERR_OK)
-    {
-        return $caminho_atual;
-    }
-
-    $ext = strtolower(pathinfo($_POST[$input_name]['name'], PATHINFO_EXTENSION));
-    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif']))
+    if (@getimagesize($_FILES[$input_name]['tmp_name']) === false)
     {
         return $caminho_atual;
     }

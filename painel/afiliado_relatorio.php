@@ -138,24 +138,6 @@ foreach ($comissoes as $comissao) {
             <div class="bg-white dark:bg-[#27272A] p-6 rounded-lg shadow-md mb-6">
                 <h2 class="text-lg font-semibold mb-4">Links do Afiliado</h2>
                 <div class="space-y-6">
-                    <?php
-                    function renderInputLink($id, $link)
-                    {
-                        ?>
-                        <div class="flex mb-4">
-                            <input type="text" id="<?= $id ?>"
-                                class="w-full p-3 border rounded-l-lg bg-gray-100 dark:bg-[#3F3F46] dark:border-gray-600 select-none focus:outline-none"
-                                value="<?= htmlspecialchars($link) ?>" readonly
-                                style="user-select: none; -webkit-user-select: none;">
-                            <button type="button" onclick="copiarCodigo('<?= $id ?>')"
-                                class="px-4 py-2 bg-purple-600 text-white rounded-r-lg hover:bg-purple-500 transition-colors">
-                                <i class="fas fa-copy"></i>
-                            </button>
-                        </div>
-                        <?php
-                    }
-                    ?>
-
                     <?php if (!empty($campanhas)): ?>
                         <?php foreach ($campanhas as $index => $campanha): ?>
                             <?php
@@ -169,7 +151,7 @@ foreach ($comissoes as $comissao) {
                                 </label>
 
                                 <!-- Link principal da campanha -->
-                                <?php renderInputLink($inputId, $baseLink); ?>
+                                <?php renderizaCampoLink($inputId, $baseLink); ?>
 
                                 <?php if (!empty($campanha["habilita_pacote_promocional_exclusivo"])): ?>
                                     <?php
@@ -184,7 +166,7 @@ foreach ($comissoes as $comissao) {
                                                     <span class="font-bold"><?= htmlspecialchars($campanha['nome']) ?> ⭐ Oferta Exclusiva!</span>
                                                 </p>
                                             </div>
-                                            <?php renderInputLink($inputPacoteId, $link_pacote); ?>
+                                            <?php renderizaCampoLink($inputPacoteId, $link_pacote); ?>
                                             <?php
                                         }
                                     }

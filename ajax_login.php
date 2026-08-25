@@ -8,11 +8,6 @@ if (session_status() == PHP_SESSION_NONE) {
 
 header('Content-Type: application/json');
 
-// Função para validar telefone
-function validarTelefone($telefone) {
-    return preg_match('/^\d{10,11}$/', $telefone);
-}
-
 // Recebe apenas o telefone
 $telefone = preg_replace('/\D/', '', trim($_POST['telefone'] ?? ''));
 

@@ -97,7 +97,7 @@ function marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $cotas_premiada
     }
 }
 
-function get_client_ip()
+function obterIpCliente()
 {
     $keys = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'];
     foreach ($keys as $key) {
@@ -129,7 +129,7 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
         $documento = (string)$cliente[0]['cpf'];
     }
 
-    $ip = get_client_ip();
+    $ip = obterIpCliente();
 
     $payload = [
         'orderId' => (string)$pedido_id,
@@ -272,9 +272,9 @@ $cliente_id = (int)$pedido["cliente_id"];
 $status_atual = (int)$pedido["status"];
 
 if ($metodo_pagamento === 'Pay2M') {
-    check_order_pay2m($reference_code, $order_id, $produto_id, $quantidade, $config, $valor_total, $cliente_id, $status_atual);
+    verificaPedidoPay2m($reference_code, $order_id, $produto_id, $quantidade, $config, $valor_total, $cliente_id, $status_atual);
 } elseif ($metodo_pagamento === 'Efipay') {
-    check_order_efipay($reference_code, $order_id, $produto_id, $quantidade, $config, $valor_total, $cliente_id, $status_atual);
+    verificaPedidoEfipay($reference_code, $order_id, $produto_id, $quantidade, $config, $valor_total, $cliente_id, $status_atual);
 } else {
     echo json_encode(['status' => 'error', 'message' => 'Método de pagamento não suportado.']);
     exit;
@@ -354,7 +354,7 @@ function efipay_token($config)
     return false;
 }
 
-function check_order_pay2m($reference_code, $order_id, $product_id, $quantity, $config, $valor_total, $cliente_id, $status_atual)
+function verificaPedidoPay2m($reference_code, $order_id, $product_id, $quantity, $config, $valor_total, $cliente_id, $status_atual)
 {
     global $conn;
     $base_url = "https://portal.pay2m.com.br";
@@ -487,7 +487,7 @@ enviar_utmify_pedido(
     }
 }
 
-function check_order_efipay($txid, $order_id, $product_id, $quantity, $config, $valor_total, $cliente_id, $status_atual)
+function verificaPedidoEfipay($txid, $order_id, $product_id, $quantity, $config, $valor_total, $cliente_id, $status_atual)
 {
     global $conn;
     $token = efipay_token($config);

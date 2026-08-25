@@ -8,16 +8,6 @@ if (session_status() == PHP_SESSION_NONE) {
 
 header('Content-Type: application/json');
 
-// Função para validar email
-function validarEmail($email) {
-    return filter_var($email, FILTER_VALIDATE_EMAIL);
-}
-
-// Função para validar telefone
-function validarTelefone($telefone) {
-    return preg_match('/^\d{10,11}$/', $telefone);
-}
-
 // Função para validar CPF
 function validarCPF($cpf) {
     // Remove caracteres não numéricos
@@ -44,16 +34,6 @@ function validarCPF($cpf) {
         }
     }
     return true;
-}
-
-// Função para verificar se campo já existe (busca exata)
-function verificarCampoExistente($conn, $campo, $valor) {
-    $sql = "SELECT id FROM clientes WHERE $campo = ? LIMIT 1";
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, "s", $valor);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    return mysqli_num_rows($result) > 0;
 }
 
 // Verifica telefone já cadastrado considerando tanto o formato sem DDI (dados antigos)

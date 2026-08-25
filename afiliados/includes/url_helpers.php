@@ -8,7 +8,7 @@
  * @param string $imagePath - Caminho da imagem (ex: "uploads/logo.png")
  * @return string - URL absoluta da imagem
  */
-function resolveImageUrl($imagePath) {
+function obtemUrlImagem($imagePath) {
     if (empty($imagePath)) {
         return '';
     }
@@ -31,38 +31,27 @@ function resolveImageUrl($imagePath) {
 }
 
 /**
- * Resolve o caminho de uma imagem com fallback para caminho relativo
- * @param string $imagePath - Caminho da imagem
- * @return string - HTML da tag img com fallback
+ * Renderiza um campo de input somente-leitura com botão de copiar,
+ * usado para exibir os links de divulgação do afiliado.
+ * @param string $id - id do input (usado pelo botão de copiar via JS)
+ * @param string $link - valor exibido no input
  */
-function createImageWithFallback($imagePath, $alt = '', $class = '') {
-    $absoluteUrl = resolveImageUrl($imagePath);
-    $relativeUrl = '../' . ltrim($imagePath, './');
-    
-    $html = '<img src="' . htmlspecialchars($absoluteUrl) . '" alt="' . htmlspecialchars($alt) . '"';
-    if ($class) {
-        $html .= ' class="' . htmlspecialchars($class) . '"';
+if (!function_exists('renderizaCampoLink')) {
+    function renderizaCampoLink($id, $link)
+    {
+        ?>
+        <div class="flex mb-4">
+            <input type="text" id="<?= $id ?>"
+                class="w-full p-3 border rounded-l-lg bg-gray-100 dark:bg-[#3F3F46] dark:border-gray-600 select-none focus:outline-none"
+                value="<?= htmlspecialchars($link) ?>" readonly
+                style="user-select: none; -webkit-user-select: none;">
+            <button type="button" onclick="copiarCodigo('<?= $id ?>')"
+                class="px-4 py-2 bg-purple-600 text-white rounded-r-lg hover:bg-purple-500 transition-colors">
+                <i class="fas fa-copy"></i>
+            </button>
+        </div>
+        <?php
     }
-    $html .= ' onerror="this.src=\'' . htmlspecialchars($relativeUrl) . '\'; this.onerror=null;"';
-    $html .= '>';
-    
-    return $html;
 }
 
-/**
- * Verifica se uma imagem existe e retorna a URL correta
- * @param string $imagePath - Caminho da imagem
- * @return array - ['exists' => bool, 'url' => string]
- */
-function getImageInfo($imagePath) {
-    $relativePath = '../' . ltrim($imagePath, './');
-    $exists = is_file($relativePath);
-    $url = $exists ? resolveImageUrl($imagePath) : '';
-    
-    return [
-        'exists' => $exists,
-        'url' => $url,
-        'relative_path' => $relativePath
-    ];
-}
 ?>

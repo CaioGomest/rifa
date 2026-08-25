@@ -36,14 +36,14 @@ $pular = ($pagina - 1) * $limite;
 $pedidos_raw = listaPedidos($conn, null, null, $campanha, $data_inicio_completa, $data_fim_completa, ($status !== '' ? $status : null), $metodo, null, null);
 
 // Função utilitária para tentar decodificar JSON com segurança
-function try_decode_json($json) {
+function tentaDecodificarJson($json) {
     if (!is_string($json) || trim($json) === '') return null;
     $d = json_decode($json, true);
     return is_array($d) ? $d : null;
 }
 
 // Normaliza o campo cota_premiada que pode vir como JSON ou CSV
-function parse_cotas_premiadas($valor) {
+function interpretaCotasPremiadas($valor) {
     if ($valor === null) return [];
     if (is_array($valor)) return $valor;
     if (!is_string($valor)) return [];
@@ -79,7 +79,7 @@ foreach ($pedidos_raw as $pedido) {
     $dataPedido = !empty($pedido['data_atualizacao']) ? $pedido['data_atualizacao'] : $pedido['data_criacao'];
 
     // 1) Prêmios de roleta/raspadinha vindos do campo JSON 'jogos'
-    $dadosJogos = try_decode_json($pedido['jogos'] ?? '');
+    $dadosJogos = tentaDecodificarJson($pedido['jogos'] ?? '');
     if (is_array($dadosJogos) && isset($dadosJogos['jogos'])) {
         foreach (['roleta','raspadinha'] as $tipo) {
             if (!isset($dadosJogos['jogos'][$tipo]['premios'])) continue;
@@ -121,7 +121,7 @@ foreach ($pedidos_raw as $pedido) {
 
     // 2) Cotas premiadas do pedido (campo lista_pedidos.cota_premiada - CSV ou JSON)
     if (!empty($pedido['cota_premiada'])) {
-        $cotas = parse_cotas_premiadas($pedido['cota_premiada']);
+        $cotas = interpretaCotasPremiadas($pedido['cota_premiada']);
         if (!empty($cotas)) {
             // Data do prêmio = data da atualização/pagamento se existir, senão criação
             $dataPremio = $dataPedido;

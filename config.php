@@ -47,68 +47,6 @@ function getCurrentSubdomain() {
 }
 
 /**
- * Verifica se está no subdomínio correto para o tipo de usuário
- * @param string $userType
- * @return bool
- */
-function isCorrectSubdomain($userType) {
-    $currentSubdomain = getCurrentSubdomain();
-    
-    switch ($userType) {
-        case 'admin':
-            return $currentSubdomain === 'painel';
-        case 'afiliado':
-            return $currentSubdomain === 'afiliados';
-        default:
-            return $currentSubdomain === 'principal';
-    }
-}
-
-/**
- * Redireciona para o subdomínio correto baseado no tipo de usuário
- * @param string $userType
- * @param string $path
- */
-function redirectToCorrectSubdomain($userType, $path = '') {
-    switch ($userType) {
-        case 'admin':
-            $url = URL_PAINEL . '/' . ltrim($path, '/');
-            break;
-        case 'afiliado':
-            $url = URL_AFILIADOS . '/' . ltrim($path, '/');
-            break;
-        default:
-            $url = URL_PRINCIPAL . '/' . ltrim($path, '/');
-            break;
-    }
-    
-    header("Location: " . $url);
-    exit;
-}
-
-/**
- * Retorna a URL base para o tipo de usuário
- * @param string $userType
- * @return string
- */
-function getBaseUrl($userType = '') {
-    if (empty($userType)) {
-        $userType = getCurrentSubdomain();
-    }
-    
-    switch ($userType) {
-        case 'admin':
-        case 'painel':
-            return URL_PAINEL;
-        case 'afiliado':
-        case 'afiliados':
-            return URL_AFILIADOS;
-        default:
-            return URL_PRINCIPAL;
-    }
-}
-
-/**
  * Gera URL para asset (CSS, JS, imagem) considerando o subdomínio
  * @param string $path
  * @return string

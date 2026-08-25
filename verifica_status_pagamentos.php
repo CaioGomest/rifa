@@ -18,7 +18,7 @@ $config = listaInformacoes($conn);
 $safe_mode = (php_sapi_name() !== 'cli');
 
 // Função para sanitizar dados sensíveis nos logs
-function sanitize_log_data($message) {
+function sanitizaDadosLog($message) {
     // Remove tokens, keys, e outros dados sensíveis
     $patterns = [
         '/Bearer [a-zA-Z0-9\-_\.]+/',
@@ -42,14 +42,14 @@ function sanitize_log_data($message) {
 }
 
 // Função simplificada para exibir mensagens (sem salvar em arquivo)
-function write_log($message, $level = "INFO") {
+function escreveLog($message, $level = "INFO") {
     global $safe_mode;
     
     $timestamp = date("[Y-m-d H:i:s]");
     
     // Em modo seguro, sanitiza dados sensíveis e limita informações
     if ($safe_mode) {
-        $message = sanitize_log_data($message);
+        $message = sanitizaDadosLog($message);
         
         // Filtra apenas mensagens importantes para usuários finais
         $allowed_patterns = [
@@ -92,7 +92,7 @@ function gerar_token_acesso($base_url, $config) {
     $client_secret = $config['pay2m_client_secret'] ?? '';
 
     if (empty($client_id) || empty($client_secret)) {
-        write_log("ERRO: CLIENT_ID ou CLIENT_SECRET não definidos");
+        escreveLog("ERRO: CLIENT_ID ou CLIENT_SECRET não definidos");
         return false;
     }
 
@@ -118,10 +118,10 @@ function gerar_token_acesso($base_url, $config) {
     $token_data = json_decode($response, true);
 
     if (isset($token_data['access_token'])) {
-        write_log("Token de acesso Pay2M gerado com sucesso");
+        escreveLog("Token de acesso Pay2M gerado com sucesso");
         return $token_data['access_token'];
     } else {
-        write_log("ERRO ao gerar token Pay2M");
+        escreveLog("ERRO ao gerar token Pay2M");
         return false;
     }
 }
@@ -171,10 +171,10 @@ function efipay_token($config) {
 // === Cancela pedidos vencidos, respeitando o tempo de expiração configurado em cada pedido ===
 // Antes de cancelar, sempre confirma na gateway que o pedido não foi pago
 // (evita cancelar um pedido que na verdade foi pago e só não teve o webhook processado).
-function cancel_old_pending_orders($config) {
+function cancelaPedidosPendentesAntigos($config) {
     global $conn;
 
-    write_log("Verificando pedidos vencidos (após o tempo de expiração configurado em cada pedido)");
+    escreveLog("Verificando pedidos vencidos (após o tempo de expiração configurado em cada pedido)");
 
     // Margem de segurança além do tempo de expiração do próprio pedido,
     // pra não cancelar algo que acabou de vencer e ainda pode estar sendo processado.
@@ -184,13 +184,13 @@ function cancel_old_pending_orders($config) {
         SELECT id, id_mp, metodo_pagamento, expiracao_pedido, data_criacao
         FROM lista_pedidos
         WHERE status = 0
-        AND metodo_pagamento IN ('Efipay', 'Pay2M')
+        AND (metodo_pagamento IN ('Efipay', 'Pay2M') OR metodo_pagamento IS NULL)
         ORDER BY data_criacao ASC
         LIMIT 150
     ");
 
     if (!$qry || $qry->num_rows === 0) {
-        write_log("Nenhum pedido pendente encontrado para checar vencimento");
+        escreveLog("Nenhum pedido pendente encontrado para checar vencimento");
         return;
     }
 
@@ -209,11 +209,11 @@ function cancel_old_pending_orders($config) {
     }
 
     if (empty($candidatos)) {
-        write_log("Nenhum pedido antigo encontrado para cancelamento");
+        escreveLog("Nenhum pedido antigo encontrado para cancelamento");
         return;
     }
 
-    write_log("Encontrados " . count($candidatos) . " pedidos vencidos para verificar antes de cancelar");
+    escreveLog("Encontrados " . count($candidatos) . " pedidos vencidos para verificar antes de cancelar");
 
     $token_efi = null;
     $token_pay2m = null;
@@ -225,19 +225,28 @@ function cancel_old_pending_orders($config) {
                 $token_efi = efipay_token($config) ?: false;
             }
             if ($token_efi === false) {
-                write_log("ERRO: Não foi possível obter token Efipay para verificar pedido $order_id");
+                escreveLog("ERRO: Não foi possível obter token Efipay para verificar pedido $order_id");
                 continue;
             }
-            check_and_finalize_efipay($row['id_mp'], $order_id, $token_efi, $config);
+            verificaEFinalizaEfipay($row['id_mp'], $order_id, $token_efi, $config);
         } elseif ($row['metodo_pagamento'] === 'Pay2M') {
             if ($token_pay2m === null) {
                 $token_pay2m = gerar_token_acesso("https://portal.pay2m.com.br", $config) ?: false;
             }
             if ($token_pay2m === false) {
-                write_log("ERRO: Não foi possível obter token Pay2M para verificar pedido $order_id");
+                escreveLog("ERRO: Não foi possível obter token Pay2M para verificar pedido $order_id");
                 continue;
             }
-            check_and_finalize_pay2m($row['id_mp'], $order_id, $token_pay2m);
+            verificaEFinalizaPay2m($row['id_mp'], $order_id, $token_pay2m);
+        } else {
+            // Sem metodo_pagamento/id_mp = a cobrança nunca chegou a ser criada na
+            // gateway (checkout criou o pedido, mas a geração do PIX falhou/expirou
+            // antes de terminar). Sem id_mp não existe cobrança pra confirmar, então
+            // cancela direto em vez de tentar checar um gateway inexistente.
+            $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
+            $stmt->bind_param("i", $order_id);
+            $stmt->execute();
+            escreveLog("⚠️ Pedido $order_id cancelado por vencimento (sem gateway associada)");
         }
 
         usleep(300000);
@@ -245,7 +254,7 @@ function cancel_old_pending_orders($config) {
 }
 
 // === Confirma na Efipay se um pedido vencido foi pago; se não foi, cancela ===
-function check_and_finalize_efipay($txid, $order_id, $access_token, $config) {
+function verificaEFinalizaEfipay($txid, $order_id, $access_token, $config) {
     global $conn;
     $base_url = "https://pix.api.efipay.com.br";
     $headers = [
@@ -266,7 +275,7 @@ function check_and_finalize_efipay($txid, $order_id, $access_token, $config) {
     curl_close($ch);
 
     if ($http_code !== 200) {
-        write_log("⏳ Pedido $order_id: não foi possível confirmar status na Efipay (HTTP $http_code), mantido pendente para nova tentativa");
+        escreveLog("⏳ Pedido $order_id: não foi possível confirmar status na Efipay (HTTP $http_code), mantido pendente para nova tentativa");
         return;
     }
 
@@ -277,7 +286,7 @@ function check_and_finalize_efipay($txid, $order_id, $access_token, $config) {
         $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 1 WHERE id = ?");
         $stmt->bind_param("i", $order_id);
         $stmt->execute();
-        write_log("✅ SUCESSO: Pedido $order_id confirmado como PAGO (Efipay, encontrado na varredura de vencidos)");
+        escreveLog("✅ SUCESSO: Pedido $order_id confirmado como PAGO (Efipay, encontrado na varredura de vencidos)");
 
         $pedido_info = listaPedidos($conn, $order_id);
         if ($pedido_info && !empty($pedido_info[0])) {
@@ -287,7 +296,7 @@ function check_and_finalize_efipay($txid, $order_id, $access_token, $config) {
                 $tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
                 if (!empty($tem_cota_premiada)) {
                     marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $tem_cota_premiada);
-                    write_log("🏆 Cotas premiadas marcadas como resgatadas para pedido $order_id");
+                    escreveLog("🏆 Cotas premiadas marcadas como resgatadas para pedido $order_id");
                 }
             }
         }
@@ -301,11 +310,11 @@ function check_and_finalize_efipay($txid, $order_id, $access_token, $config) {
     $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
     $stmt->bind_param("i", $order_id);
     $stmt->execute();
-    write_log("⚠️ Pedido $order_id cancelado por vencimento (Efipay, status na gateway: $status)");
+    escreveLog("⚠️ Pedido $order_id cancelado por vencimento (Efipay, status na gateway: $status)");
 }
 
 // === Confirma na Pay2M se um pedido vencido foi pago; se não foi, cancela ===
-function check_and_finalize_pay2m($reference_code, $order_id, $access_token) {
+function verificaEFinalizaPay2m($reference_code, $order_id, $access_token) {
     global $conn;
     $base_url = "https://portal.pay2m.com.br";
     $url = "$base_url/api/v1/pix/qrcode/$reference_code";
@@ -323,13 +332,13 @@ function check_and_finalize_pay2m($reference_code, $order_id, $access_token) {
     curl_close($ch);
 
     if ($http_code !== 200) {
-        write_log("⏳ Pedido $order_id: não foi possível confirmar status na Pay2M (HTTP $http_code), mantido pendente para nova tentativa");
+        escreveLog("⏳ Pedido $order_id: não foi possível confirmar status na Pay2M (HTTP $http_code), mantido pendente para nova tentativa");
         return;
     }
 
     $data = json_decode($response, true);
     if (isset($data['error'])) {
-        write_log("⏳ Pedido $order_id: erro ao consultar Pay2M, mantido pendente para nova tentativa");
+        escreveLog("⏳ Pedido $order_id: erro ao consultar Pay2M, mantido pendente para nova tentativa");
         return;
     }
 
@@ -339,7 +348,7 @@ function check_and_finalize_pay2m($reference_code, $order_id, $access_token) {
         $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 1 WHERE id = ?");
         $stmt->bind_param("i", $order_id);
         $stmt->execute();
-        write_log("✅ SUCESSO: Pedido $order_id confirmado como PAGO (Pay2M, encontrado na varredura de vencidos)");
+        escreveLog("✅ SUCESSO: Pedido $order_id confirmado como PAGO (Pay2M, encontrado na varredura de vencidos)");
 
         $pedido_info = listaPedidos($conn, $order_id);
         if ($pedido_info && !empty($pedido_info[0])) {
@@ -349,7 +358,7 @@ function check_and_finalize_pay2m($reference_code, $order_id, $access_token) {
                 $tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
                 if (!empty($tem_cota_premiada)) {
                     marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $tem_cota_premiada);
-                    write_log("🏆 Cotas premiadas marcadas como resgatadas para pedido $order_id");
+                    escreveLog("🏆 Cotas premiadas marcadas como resgatadas para pedido $order_id");
                 }
             }
         }
@@ -359,11 +368,11 @@ function check_and_finalize_pay2m($reference_code, $order_id, $access_token) {
     $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
     $stmt->bind_param("i", $order_id);
     $stmt->execute();
-    write_log("⚠️ Pedido $order_id cancelado por vencimento (Pay2M, status na gateway: $status)");
+    escreveLog("⚠️ Pedido $order_id cancelado por vencimento (Pay2M, status na gateway: $status)");
 }
 
 // === Verifica status Pay2M ===
-function check_order_pay2m($reference_code, $order_id, $access_token) {
+function verificaPedidoPay2m($reference_code, $order_id, $access_token) {
     global $conn;
     $base_url = "https://portal.pay2m.com.br";
 
@@ -384,14 +393,14 @@ function check_order_pay2m($reference_code, $order_id, $access_token) {
     curl_close($ch);
 
     if ($http_code !== 200) {
-        write_log("❌ ERRO HTTP $http_code para pedido $order_id");
+        escreveLog("❌ ERRO HTTP $http_code para pedido $order_id");
         return;
     }
 
     $data = json_decode($response, true);
 
     if (isset($data['error'])) {
-        write_log("❌ ERRO na API Pay2M para pedido $order_id");
+        escreveLog("❌ ERRO na API Pay2M para pedido $order_id");
         return;
     }
 
@@ -402,7 +411,7 @@ function check_order_pay2m($reference_code, $order_id, $access_token) {
         $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 1 WHERE id = ?");
         $stmt->bind_param("i", $order_id);
         $stmt->execute();
-        write_log("✅ SUCESSO: Pedido $order_id confirmado como PAGO");
+        escreveLog("✅ SUCESSO: Pedido $order_id confirmado como PAGO");
         
         // Verifica e marca cotas premiadas como resgatadas
         $pedido_info = listaPedidos($conn, $order_id);
@@ -414,7 +423,7 @@ function check_order_pay2m($reference_code, $order_id, $access_token) {
                 $tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
                 if (!empty($tem_cota_premiada)) {
                     marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $tem_cota_premiada);
-                    write_log("🏆 Cotas premiadas marcadas como resgatadas para pedido $order_id");
+                    escreveLog("🏆 Cotas premiadas marcadas como resgatadas para pedido $order_id");
                 }
             }
         }
@@ -422,14 +431,14 @@ function check_order_pay2m($reference_code, $order_id, $access_token) {
         $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
         $stmt->bind_param("i", $order_id);
         $stmt->execute();
-        write_log("⚠️ Pedido $order_id cancelado por expiração na Pay2M");
+        escreveLog("⚠️ Pedido $order_id cancelado por expiração na Pay2M");
     } else {
-        write_log("⏳ Pedido $order_id ainda pendente (aguardando pagamento)");
+        escreveLog("⏳ Pedido $order_id ainda pendente (aguardando pagamento)");
     }
 }
 
 // === Verifica status Efipay ===
-function check_order_efipay($txid, $order_id, $access_token, $config) {
+function verificaPedidoEfipay($txid, $order_id, $access_token, $config) {
     global $conn;
     $base_url = "https://pix.api.efipay.com.br";
     $headers = [
@@ -456,7 +465,7 @@ function check_order_efipay($txid, $order_id, $access_token, $config) {
         $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 1 WHERE id = ?");
         $stmt->bind_param("i", $order_id);
         $stmt->execute();
-        write_log("✅ SUCESSO: Pedido $order_id confirmado como PAGO (Efipay)");
+        escreveLog("✅ SUCESSO: Pedido $order_id confirmado como PAGO (Efipay)");
         $pedido_info = listaPedidos($conn, $order_id);
         if ($pedido_info && !empty($pedido_info[0])) {
             $campanha_id = $pedido_info[0]['campanha_id'];
@@ -465,7 +474,7 @@ function check_order_efipay($txid, $order_id, $access_token, $config) {
                 $tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
                 if (!empty($tem_cota_premiada)) {
                     marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $tem_cota_premiada);
-                    write_log("🏆 Cotas premiadas marcadas como resgatadas para pedido $order_id");
+                    escreveLog("🏆 Cotas premiadas marcadas como resgatadas para pedido $order_id");
                 }
             }
         }
@@ -473,9 +482,9 @@ function check_order_efipay($txid, $order_id, $access_token, $config) {
         $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
         $stmt->bind_param("i", $order_id);
         $stmt->execute();
-        write_log("⚠️ Pedido $order_id cancelado/expirado (Efipay)");
+        escreveLog("⚠️ Pedido $order_id cancelado/expirado (Efipay)");
     } else {
-        write_log("⏳ Pedido $order_id ainda pendente (Efipay)");
+        escreveLog("⏳ Pedido $order_id ainda pendente (Efipay)");
     }
 }
 
@@ -566,12 +575,12 @@ function marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $cotas_premiada
 }
 
 // === Verificação geral ===
-function check_order_status($config) {
+function verificaStatusPedidos($config) {
     global $conn;
 
-    write_log("Iniciando verificação de status de pagamentos");
+    escreveLog("Iniciando verificação de status de pagamentos");
 
-    cancel_old_pending_orders($config);
+    cancelaPedidosPendentesAntigos($config);
 
     $qry = $conn->query("
         SELECT *
@@ -582,7 +591,7 @@ function check_order_status($config) {
     ");
 
     if ($qry && $qry->num_rows > 0) {
-        write_log("Encontrados {$qry->num_rows} pedidos pendentes para verificação\n");
+        escreveLog("Encontrados {$qry->num_rows} pedidos pendentes para verificação\n");
 
         while ($row = $qry->fetch_assoc()) {
             $order_id         = $row["id"];
@@ -590,26 +599,26 @@ function check_order_status($config) {
             $id_mp            = $row["id_mp"];
 
             // Separador
-            write_log("\n-----------------------------");
-            write_log("📦 Verificando pedido $order_id");
+            escreveLog("\n-----------------------------");
+            escreveLog("📦 Verificando pedido $order_id");
 
             if ($metodo_pagamento === 'Pay2M') {
                 $token_pay2m = gerar_token_acesso("https://portal.pay2m.com.br", $config);
                 if ($token_pay2m) {
-                    check_order_pay2m($id_mp, $order_id, $token_pay2m);
+                    verificaPedidoPay2m($id_mp, $order_id, $token_pay2m);
                 }
             }
             if ($metodo_pagamento === 'Efipay') {
                 $token_efi = efipay_token($config);
                 if ($token_efi) {
-                    check_order_efipay($id_mp, $order_id, $token_efi, $config);
+                    verificaPedidoEfipay($id_mp, $order_id, $token_efi, $config);
                 }
             }
 
             usleep(500000); // 0.5s
         }
     } else {
-        write_log("Nenhum pedido pendente encontrado");
+        escreveLog("Nenhum pedido pendente encontrado");
     }
 }
 
@@ -624,13 +633,13 @@ if ($is_ajax) {
 
 if ($is_ajax) {
     // Para chamadas AJAX, reduz os logs para melhor performance
-    write_log("=== VERIFICAÇÃO INICIADA ===");
+    escreveLog("=== VERIFICAÇÃO INICIADA ===");
 } else {
-    write_log("=== INÍCIO DA VERIFICAÇÃO ===");
+    escreveLog("=== INÍCIO DA VERIFICAÇÃO ===");
 }
 
-check_order_status($config);
+verificaStatusPedidos($config);
 
-write_log("=== VERIFICAÇÃO CONCLUÍDA ===");
+escreveLog("=== VERIFICAÇÃO CONCLUÍDA ===");
 
 // Sistema de status em arquivo removido para produção

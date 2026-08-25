@@ -26,7 +26,7 @@ if (!defined('BASE_URL')) {
  * @param int $expiration_minutes Tempo de expiração em minutos
  * @return bool Retorna true se o pagamento foi gerado com sucesso
  */
-function mercadopago_generate_pix($conn,$order_id, $amount, $client_name, $client_email, $order_expiration, $config)
+function mercadopago_gera_pix($conn,$order_id, $amount, $client_name, $client_email, $order_expiration, $config)
 {
 	require_once 'gateway/mercadopago/vendor/autoload.php';
 

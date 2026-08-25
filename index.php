@@ -206,7 +206,6 @@ if ($config['habilitar_api_facebook'] == '1'): ?>
             <a href="<?= $config['link_fale_conosco'] ?>" target="_blank"
                               class=" font-xl w-full flex-1 sm:flex-none bg-gray-300 dark:bg-[#3F3F46] text-white py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-2 p-4">
               <div class="icone  bg-dark rounded p-2 bg-opacity-10"></div>
-              <!-- <i class="fas fa-share text-xs sm:text-sm"></i> -->
               <span class="text-[20px]  whitespace-nowrap flex items-center"><img src="assets/css/whatsapp.png" alt="Whatsapp" style="margin-right: 10px; width:20px; height: 20px;"> Dúvidas? Fale conosco</span>
             </a>
           </div>

@@ -14,16 +14,6 @@ require_once 'includes/url_helpers.php';
 
 // Carregar configurações do sistema
 $infos = listaInformacoes($conn);
-
-// Garantir que o tipo de usuário seja um número
-$usuario_tipo = isset($_SESSION['usuario']['usuario_tipo']) ? intval($_SESSION['usuario']['usuario_tipo']) : 0;
-
-// Se não houver tipo definido, fazer logout por segurança
-if (!$usuario_tipo) {
-    session_destroy();
-    header("Location: ../index.php");
-    exit;
-}   
 ?>
 
 <!-- Botão do Menu Mobile -->
@@ -66,22 +56,6 @@ if (!$usuario_tipo) {
                         <span class="absolute left-0 w-1 h-8 bg-purple-500 rounded-r-full opacity-0 group-hover:opacity-100 transition-opacity"></span>
                     </a>
                 </li>
-                <!--<li>-->
-                <!--    <a href="afiliado_relatorio.php" class="flex items-center px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-purple-50 dark:hover:bg-gray-700 rounded-lg group relative">-->
-                <!--        <i class="fas fa-chart-bar w-5 h-5 mr-3 text-gray-400 group-hover:text-purple-500"></i>-->
-                <!--        <span>Relatórios</span>-->
-                <!--        <span class="absolute left-0 w-1 h-8 bg-purple-500 rounded-r-full opacity-0 group-hover:opacity-100 transition-opacity"></span>-->
-                <!--    </a>-->
-                <!--</li>-->
-             
-                <!--<li>-->
-                <!--    <a href="ranking.php" class="flex items-center px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-purple-50 dark:hover:bg-gray-700 rounded-lg group relative">-->
-                <!--        <i class="fas fa-trophy w-5 h-5 mr-3 text-gray-400 group-hover:text-purple-500"></i>-->
-                <!--        <span>Ranking</span>-->
-                <!--        <span class="absolute left-0 w-1 h-8 bg-purple-500 rounded-r-full opacity-0 group-hover:opacity-100 transition-opacity"></span>-->
-                <!--    </a>-->
-                <!--</li>-->
-                
                 <h2 class="mt-6 mb-2 px-4 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Configurações</h2>
                 <li>
                     <a href="configuracoes_afiliado.php" class="flex items-center px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-purple-50 dark:hover:bg-gray-700 rounded-lg group relative">

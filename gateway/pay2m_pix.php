@@ -18,7 +18,7 @@ if (!defined('BASE_URL')) {
  * @param int $expiration_minutes Tempo de expiração em minutos
  * @return array Retorna array com status do pagamento e informações
  */
-function pay2m_generate_pix($conn, $order_id, $amount, $client_name, $client_email, $order_expiration, $config) {
+function pay2m_gera_pix($conn, $order_id, $amount, $client_name, $client_email, $order_expiration, $config) {
     try {
         // Validação dos parâmetros obrigatórios
         if (!$order_id || !$amount || !$client_name) {

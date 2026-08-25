@@ -3,13 +3,6 @@ if (session_status() == PHP_SESSION_NONE) {
     session_start();
 }
 
-function deslogar()
-{
-    session_destroy();
-    header("Location: index.php");
-    exit;
-}
-
 function loginUsuario($conn, $email, $senha)
 {
     $query = "SELECT * FROM usuarios WHERE usuario_email = ? AND usuario_deletado = 0";
@@ -155,49 +148,12 @@ function listaUsuarios($conn, $id = NULL, $nome = NULL, $email = NULL, $telefone
         return "ERRO: " . $stmt->error;
     }
 }
-function listaCliente($conn, $id = NULL) {
-    $query = "SELECT * FROM clientes WHERE 1=1";
-    
-    if ($id !== NULL) {
-        $query .= " AND id = ?";
-    }
-    
-    $query .= " ORDER BY id DESC"; 
-    
-    $stmt = $conn->prepare($query);
-    
-    if ($id !== NULL) {
-        $stmt->bind_param("i", $id);
-    }
-
-    $stmt->execute();
-    $result = $stmt->get_result();
-    
-    if ($result) {
-        return $result->fetch_all(MYSQLI_ASSOC);
-    }
-    
-    return [];
-}
-
 function deletarUsuario($conn, $id) {
     $query = "UPDATE usuarios SET usuario_deletado = 1 WHERE usuario_id = ?";
     $stmt = $conn->prepare($query);
     $stmt->bind_param("i", $id);
     
     return $stmt->execute();
-}
-
-function obterUsuario($conn, $id) {
-    $query = "SELECT * FROM usuarios WHERE usuario_id = ?";
-    $stmt = $conn->prepare($query);
-    $stmt->bind_param("i", $id);
-    
-    if ($stmt->execute()) {
-        $result = $stmt->get_result();
-        return $result->fetch_assoc();
-    }
-    return null;
 }
 
 function atualizarUsuario($conn, $id, $nome = NULL, $email = NULL, $telefone = NULL, $avatar = NULL, $tipo = NULL, $senha = NULL, $sobrenome = NULL) {

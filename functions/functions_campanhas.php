@@ -456,7 +456,7 @@ function finalizarCampanha($conn, $id) {
     }
 }
 
-function getTotalNumerosVendidos($conn, $campanha_id) {
+function obtemTotalNumerosVendidos($conn, $campanha_id) {
     $sql = "SELECT SUM(CAST(quantidade as UNSIGNED)) as total 
             FROM lista_pedidos 
             WHERE campanha_id = ? AND status = 2";
@@ -621,65 +621,6 @@ function obterNumerosDisponiveis($conn, $campanha_id, $limite = 10) {
     }
 }
 
-function obterNumerosDisponiveisSequencial($conn, $campanha_id, $limite = 10, $inicio = 1) {
-    try {
-        // Busca os números já comprados
-        $sql = "SELECT numeros_pedido FROM lista_pedidos 
-                WHERE campanha_id = ? AND (status = 0 OR status = 1)";
-        $stmt = $conn->prepare($sql);
-        if (!$stmt) {
-            error_log("Erro na preparação da query: " . $conn->error);
-            return [];
-        }
-
-        $stmt->bind_param("i", $campanha_id);
-        
-        if (!$stmt->execute()) {
-            error_log("Erro ao executar query: " . $stmt->error);
-            return [];
-        }
-
-        $result = $stmt->get_result();
-        $numeros_comprados = [];
-        
-        while ($row = $result->fetch_assoc()) {
-            if (!empty($row['numeros_pedido'])) {
-                $numeros = array_map('intval', explode(',', $row['numeros_pedido']));
-                $numeros_comprados = array_merge($numeros_comprados, $numeros);
-            }
-        }
-
-        // Pega a quantidade total da campanha
-        $sql_campanha = "SELECT quantidade_numeros FROM campanhas WHERE id = ?";
-        $stmt_campanha = $conn->prepare($sql_campanha);
-        $stmt_campanha->bind_param("i", $campanha_id);
-        $stmt_campanha->execute();
-        $result_campanha = $stmt_campanha->get_result();
-        $campanha = $result_campanha->fetch_assoc();
-        
-        $quantidade_total = !empty($campanha['quantidade_numeros']) ? intval($campanha['quantidade_numeros']) : 0;
-        
-        // Busca números sequenciais disponíveis a partir do início especificado
-        $numeros_disponiveis = [];
-        $numero_atual = $inicio;
-        
-        while (count($numeros_disponiveis) < $limite && $numero_atual <= $quantidade_total) {
-            if (!in_array($numero_atual, $numeros_comprados)) {
-                $numeros_disponiveis[] = $numero_atual;
-            }
-            $numero_atual++;
-        }
-
-        return $numeros_disponiveis;
-        
-    } catch (Exception $e) {
-        error_log("Erro ao buscar números disponíveis sequenciais: " . $e->getMessage());
-        return [];
-    }
-}
-
-
-
 function count_obterNumerosDisponiveis($conn, $campanha_id) {
     try {
         $t_inicio = microtime(true);
@@ -751,102 +692,6 @@ function count_obterNumerosDisponiveis($conn, $campanha_id) {
     }
 }
 
-
-function validarNumerosSolicitados($conn, $campanha_id, $numeros_solicitados) {
-    try {
-        // Se há poucos números para validar, busca apenas os já comprados
-        $sql = "SELECT numeros_pedido FROM lista_pedidos 
-                WHERE campanha_id = ? AND (status = 0 OR status = 1)";
-        $stmt = $conn->prepare($sql);
-        if (!$stmt) {
-            error_log("Erro na preparação da query: " . $conn->error);
-            return [
-                'valido' => false,
-                'mensagem' => "Erro interno do sistema."
-            ];
-        }
-
-        $stmt->bind_param("i", $campanha_id);
-        
-        if (!$stmt->execute()) {
-            error_log("Erro ao executar query: " . $stmt->error);
-            return [
-                'valido' => false,
-                'mensagem' => "Erro interno do sistema."
-            ];
-        }
-
-        $result = $stmt->get_result();
-        $numeros_comprados = [];
-        
-        while ($row = $result->fetch_assoc()) {
-            if (!empty($row['numeros_pedido'])) {
-                $numeros = array_map('intval', explode(',', $row['numeros_pedido']));
-                $numeros_comprados = array_merge($numeros_comprados, $numeros);
-            }
-        }
-
-        // Verifica se todos os números solicitados estão disponíveis
-        foreach ($numeros_solicitados as $numero) {
-            if (in_array($numero, $numeros_comprados)) {
-                return [
-                    'valido' => false,
-                    'mensagem' => "O bilhete $numero não está disponível para compra."
-                ];
-            }
-        }
-        
-        return [
-            'valido' => true,
-            'mensagem' => "Todos os bilhetes estão disponíveis para compra."
-        ];
-        
-    } catch (Exception $e) {
-        error_log("Erro ao validar números solicitados: " . $e->getMessage());
-        return [
-            'valido' => false,
-            'mensagem' => "Erro interno do sistema."
-        ];
-    }
-}
-
-function processarCompraNumeros($conn, $campanha_id, $numeros_solicitados, $cliente_id) {
-    // Valida os números solicitados
-    $validacao = validarNumerosSolicitados($conn, $campanha_id, $numeros_solicitados);
-    if (!$validacao['valido']) {
-        return $validacao;
-    }
-
-    try {
-        // Inicia a transação
-        $conn->beginTransaction();
-
-        // Insere os números na tabela lista_pedidos
-        $sql = "INSERT INTO lista_pedidos (campanha_id, numero, cliente_id, status) VALUES (?, ?, ?, 1)";
-        $stmt = $conn->prepare($sql);
-
-        foreach ($numeros_solicitados as $numero) {
-            $stmt->execute([$campanha_id, $numero, $cliente_id]);
-        }
-
-        // Confirma a transação
-        $conn->commit();
-
-        return [
-            'sucesso' => true,
-            'mensagem' => "Compra realizada com sucesso!"
-        ];
-
-    } catch (Exception $e) {
-        // Desfaz a transação em caso de erro
-        $conn->rollBack();
-        
-        return [
-            'sucesso' => false,
-            'mensagem' => "Erro ao processar a compra: " . $e->getMessage()
-        ];
-    }
-} 
 
 function editaVencedorCampanha($conn, $id_pedido, $cotas_premiadas)
 {

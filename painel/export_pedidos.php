@@ -47,7 +47,7 @@ if (ob_get_level()) {
 echo "\xEF\xBB\xBF";
 
 // Função para escapar campos CSV
-function escapeCsv($field) {
+function escapaCsv($field) {
     // Converter para string e remover quebras de linha
     $field = str_replace(["\r\n", "\r", "\n"], ' ', (string)$field);
     // Se contém vírgula, ponto e vírgula ou aspas, colocar entre aspas
@@ -71,7 +71,7 @@ $header = [
     'Status'
 ];
 
-echo implode(',', array_map('escapeCsv', $header)) . "\n";
+echo implode(',', array_map('escapaCsv', $header)) . "\n";
 
 // Dados dos pedidos
 if ($pedidos) {
@@ -115,12 +115,12 @@ if ($pedidos) {
             $status_texto
         ];
 
-        echo implode(',', array_map('escapeCsv', $row)) . "\n";
+        echo implode(',', array_map('escapaCsv', $row)) . "\n";
     }
 } else {
     // Se não há pedidos pagos, criar linha informando
     $row = ['Nenhum pedido pago encontrado', '', '', '', '', '', '', '', '', ''];
-    echo implode(',', array_map('escapeCsv', $row)) . "\n";
+    echo implode(',', array_map('escapaCsv', $row)) . "\n";
 }
 
 exit();

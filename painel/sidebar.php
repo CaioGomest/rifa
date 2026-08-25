@@ -3,26 +3,14 @@ if (session_status() == PHP_SESSION_NONE) {
     session_start();
 }
 // Incluir verificação de autorização
-// die("dddd");
 require_once 'auth_check.php';
 
 // Incluir dependências necessárias
-
 require_once '../functions/functions_sistema.php';
 require_once 'includes/url_helpers.php';
 
 // Carregar configurações do sistema
 $infos = listaInformacoes($conn);
-
-// Garantir que o tipo de usuário seja um número
-$usuario_tipo = isset($_SESSION['usuario']['usuario_tipo']) ? intval($_SESSION['usuario']['usuario_tipo']) : 0;
-
-// Se não houver tipo definido, fazer logout por segurança
-if (!$usuario_tipo) {
-    session_destroy();
-    header("Location: ../index.php");
-    exit;
-}   
 ?>
 
 <!-- Botão do Menu Mobile -->

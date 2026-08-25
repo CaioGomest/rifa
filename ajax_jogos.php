@@ -1,11 +1,11 @@
 <?php
 // Endpoint unificado para jogos (roleta e raspadinha)
 // Ações suportadas (parâmetro 'acao'):
-//  - saldo_itens  (GET)  : pedido_id, tipo
-//  - consumir     (POST) : pedido_id, tipo, token (opcional)
-//  - registrar    (POST) : pedido_id, tipo, token (opcional), resultado (JSON string)
+//  - saldo_itens  (GET)  : pedido_id, tipo, token
+//  - consumir     (POST) : pedido_id, tipo, token
+//  - registrar    (POST) : pedido_id, tipo, token, resultado (JSON string)
 //  - premios      (GET)  : pedido_id
-//  - resgatar     (POST) : pedido_id, token (opcional), nome
+//  - resgatar     (POST) : pedido_id, token, nome
 
 require_once('conexao.php');
 require_once('functions/functions_pedidos.php');
@@ -36,7 +36,14 @@ try {
     if ($acao === 'saldo_itens') {
         $pedido_id = isset($_GET['pedido_id']) ? intval($_GET['pedido_id']) : 0;
         $tipo = isset($_GET['tipo']) ? $_GET['tipo'] : '';
+        $token = isset($_GET['token']) ? trim($_GET['token']) : '';
         if (!$pedido_id || !validar_tipo($tipo)) resposta(false, null, 'Parâmetros inválidos');
+
+        // CORRIGIDO (2026-08-24): token era opcional — ver achado em
+        // documentacao/PLANO_REFATORACAO_V2.md.
+        if ($token === '') resposta(false, null, 'Token do pedido é obrigatório');
+        $pedido = buscaPedidoPorToken($conn, $token);
+        if (!$pedido || intval($pedido['id']) !== $pedido_id) resposta(false, null, 'Token inválido');
 
         // Saldo do pedido
         $dados = obterJogosDoPedido($conn, $pedido_id);
@@ -87,12 +94,12 @@ try {
         $token = isset($_POST['token']) ? trim($_POST['token']) : '';
         if (!$pedido_id || !validar_tipo($tipo)) resposta(false, null, 'Parâmetros inválidos');
 
-        // Opcional: valida token
-        if ($token !== '') {
-            $pedido = getPedidoPorToken($conn, $token);
-            if (!$pedido || intval($pedido['id']) !== $pedido_id) resposta(false, null, 'Token inválido');
-            if (intval($pedido['status']) !== 1) resposta(false, null, 'Pedido não está pago');
-        }
+        // CORRIGIDO (2026-08-24): token era opcional — ver achado em
+        // documentacao/PLANO_REFATORACAO_V2.md.
+        if ($token === '') resposta(false, null, 'Token do pedido é obrigatório');
+        $pedido = buscaPedidoPorToken($conn, $token);
+        if (!$pedido || intval($pedido['id']) !== $pedido_id) resposta(false, null, 'Token inválido');
+        if (intval($pedido['status']) !== 1) resposta(false, null, 'Pedido não está pago');
 
         $resp = consumirJogoDoPedido($conn, $pedido_id, $tipo);
         resposta($resp['success'] ?? false, $resp, $resp['message'] ?? '');
@@ -105,11 +112,12 @@ try {
         $resultadoJson = isset($_POST['resultado']) ? $_POST['resultado'] : '';
         if (!$pedido_id || !validar_tipo($tipo) || $resultadoJson === '') resposta(false, null, 'Parâmetros inválidos');
 
-        if ($token !== '') {
-            $pedido = getPedidoPorToken($conn, $token);
-            if (!$pedido || intval($pedido['id']) !== $pedido_id) resposta(false, null, 'Token inválido');
-            if (intval($pedido['status']) !== 1) resposta(false, null, 'Pedido não está pago');
-        }
+        // CORRIGIDO (2026-08-24): token era opcional — ver achado em
+        // documentacao/PLANO_REFATORACAO_V2.md.
+        if ($token === '') resposta(false, null, 'Token do pedido é obrigatório');
+        $pedido = buscaPedidoPorToken($conn, $token);
+        if (!$pedido || intval($pedido['id']) !== $pedido_id) resposta(false, null, 'Token inválido');
+        if (intval($pedido['status']) !== 1) resposta(false, null, 'Pedido não está pago');
 
         $resultado = json_decode($resultadoJson, true);
         if (!is_array($resultado)) resposta(false, null, 'Resultado inválido');
@@ -177,11 +185,12 @@ try {
         $nome = isset($_POST['nome']) ? trim($_POST['nome']) : '';
         if (!$pedido_id || $nome === '') resposta(false, null, 'Parâmetros inválidos');
 
-        if ($token !== '') {
-            $pedido = getPedidoPorToken($conn, $token);
-            if (!$pedido || intval($pedido['id']) !== $pedido_id) resposta(false, null, 'Token inválido');
-            if (intval($pedido['status']) !== 1) resposta(false, null, 'Pedido não está pago');
-        }
+        // CORRIGIDO (2026-08-24): token era opcional — ver achado em
+        // documentacao/PLANO_REFATORACAO_V2.md.
+        if ($token === '') resposta(false, null, 'Token do pedido é obrigatório');
+        $pedido = buscaPedidoPorToken($conn, $token);
+        if (!$pedido || intval($pedido['id']) !== $pedido_id) resposta(false, null, 'Token inválido');
+        if (intval($pedido['status']) !== 1) resposta(false, null, 'Pedido não está pago');
 
         if (function_exists('marcarPremioResgatado')) {
             $r = marcarPremioResgatado($conn, $pedido_id, $nome);
