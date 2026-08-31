@@ -1585,116 +1585,6 @@ if ($imagens) {
 
 
 
-  function selecionarPacoteRoleta(codigo, valor, quantidadeGiros) {
-    // Armazenar informações do pacote selecionado
-    window.pacoteRoletaSelecionado = {
-      codigo: codigo,
-      valor: valor,
-      quantidadeGiros: quantidadeGiros
-    };
-
-    // Atualizar o formulário com os dados do pacote
-    document.getElementById('valor_total').value = valor;
-    document.getElementById('quantidade').value = 1; // Quantidade sempre 1 para pacotes
-    const elPrecoRoleta = document.getElementById('btnPreco');
-    if (elPrecoRoleta) {
-      elPrecoRoleta.textContent = 'R$ ' + valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    // Adicionar campo hidden para o código do pacote
-    let codigoInput = document.getElementById('codigo_pacote_roleta');
-    if (!codigoInput) {
-      codigoInput = document.createElement('input');
-      codigoInput.type = 'hidden';
-      codigoInput.id = 'codigo_pacote_roleta';
-      codigoInput.name = 'codigo_pacote_roleta';
-      document.getElementById('formComprar').appendChild(codigoInput);
-    }
-    codigoInput.value = codigo;
-
-    // Adicionar campo hidden para quantidade de giros
-    let girosInput = document.getElementById('quantidade_giros_roleta');
-    if (!girosInput) {
-      girosInput = document.createElement('input');
-      girosInput.type = 'hidden';
-      girosInput.id = 'quantidade_giros_roleta';
-      girosInput.name = 'quantidade_giros_roleta';
-      document.getElementById('formComprar').appendChild(girosInput);
-    }
-    girosInput.value = quantidadeGiros;
-
-    // Adicionar campo hidden para tipo de jogo
-    let tipoJogoInput = document.getElementById('tipo_jogo');
-    if (!tipoJogoInput) {
-      tipoJogoInput = document.createElement('input');
-      tipoJogoInput.type = 'hidden';
-      tipoJogoInput.id = 'tipo_jogo';
-      tipoJogoInput.name = 'tipo_jogo';
-      document.getElementById('formComprar').appendChild(tipoJogoInput);
-    }
-    tipoJogoInput.value = 'roleta';
-
-    // Fluxo: usar verificarLogin que já gerencia o estado de login
-    if (typeof verificarLogin === 'function') {
-      verificarLogin('comprar');
-    }
-  }
-
-  function selecionarPacoteRaspadinha(codigo, valor, quantidadeRaspadinhas) {
-    // Armazenar informações do pacote selecionado
-    window.pacoteRaspadinhaSelecionado = {
-      codigo: codigo,
-      valor: valor,
-      quantidadeRaspadinhas: quantidadeRaspadinhas
-    };
-
-    // Atualizar o formulário com os dados do pacote
-    document.getElementById('valor_total').value = valor;
-    document.getElementById('quantidade').value = 1; // Quantidade sempre 1 para pacotes
-    const elPrecoRasp = document.getElementById('btnPreco');
-    if (elPrecoRasp) {
-      elPrecoRasp.textContent = 'R$ ' + valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    // Adicionar campo hidden para o código do pacote
-    let codigoInput = document.getElementById('codigo_pacote_raspadinha');
-    if (!codigoInput) {
-      codigoInput = document.createElement('input');
-      codigoInput.type = 'hidden';
-      codigoInput.id = 'codigo_pacote_raspadinha';
-      codigoInput.name = 'codigo_pacote_raspadinha';
-      document.getElementById('formComprar').appendChild(codigoInput);
-    }
-    codigoInput.value = codigo;
-
-    // Adicionar campo hidden para quantidade de raspadinhas
-    let raspadinhasInput = document.getElementById('quantidade_raspadinhas');
-    if (!raspadinhasInput) {
-      raspadinhasInput = document.createElement('input');
-      raspadinhasInput.type = 'hidden';
-      raspadinhasInput.id = 'quantidade_raspadinhas';
-      raspadinhasInput.name = 'quantidade_raspadinhas';
-      document.getElementById('formComprar').appendChild(raspadinhasInput);
-    }
-    raspadinhasInput.value = quantidadeRaspadinhas;
-
-    // Adicionar campo hidden para tipo de jogo
-    let tipoJogoInput = document.getElementById('tipo_jogo');
-    if (!tipoJogoInput) {
-      tipoJogoInput = document.createElement('input');
-      tipoJogoInput.type = 'hidden';
-      tipoJogoInput.id = 'tipo_jogo';
-      tipoJogoInput.name = 'tipo_jogo';
-      document.getElementById('formComprar').appendChild(tipoJogoInput);
-    }
-    tipoJogoInput.value = 'raspadinha';
-
-    // Fluxo: usar verificarLogin que já gerencia o estado de login
-    if (typeof verificarLogin === 'function') {
-      verificarLogin('comprar');
-    }
-  }
-
   function definirQuantidade(valor) {
     if (valor >= compraMinima && valor <= compraMaxima) {
       const quantidadeInput = document.getElementById('quantidade_barra');
@@ -1741,6 +1631,20 @@ if ($imagens) {
         let value = e.target.value.replace(/\D/g, '');
         value = value.replace(/(\d{2})(\d)/, '($1) $2');
         value = value.replace(/(\d{5})(\d)/, '$1-$2');
+        e.target.value = value;
+      });
+    });
+
+    // Máscara para CPF (000.000.000-00) — antes só o telefone tinha máscara aqui
+    const cpfInputs = document.querySelectorAll('input[name="cpf"]');
+    cpfInputs.forEach(input => {
+      input.setAttribute('inputmode', 'numeric');
+      input.setAttribute('maxlength', '14');
+      input.addEventListener('input', function (e) {
+        let value = e.target.value.replace(/\D/g, '').slice(0, 11);
+        value = value.replace(/(\d{3})(\d)/, '$1.$2');
+        value = value.replace(/(\d{3})(\d)/, '$1.$2');
+        value = value.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
         e.target.value = value;
       });
     });
@@ -2467,37 +2371,15 @@ if ($imagens) {
     startAutoplay();
   });
 
-  // Função para verificar status dos pedidos
-  function verificarStatusPedidos() {
-    console.log('Iniciando verificação de status dos pedidos...');
-    
-    fetch('verifica_status_pagamentos.php', {
-      method: 'GET',
-      headers: {
-        'X-Requested-With': 'XMLHttpRequest'
-      }
-    })
-    .then(response => {
-      if (!response.ok) {
-        throw new Error('Network response was not ok');
-      }
-      return response.text();
-    })
-    .then(data => {
-      console.log('Verificação de status concluída:', data);
-    })
-    .catch(error => {
-      console.error('Erro ao verificar status dos pedidos:', error);
-    });
-  }
-
-  // Chama a verificação quando a página carrega
-  document.addEventListener('DOMContentLoaded', function() {
-    // Aguarda 2 segundos após o carregamento da página para não impactar a performance inicial
-    setTimeout(function() {
-      verificarStatusPedidos();
-    }, 2000);
-  });
+  // REMOVIDO (2026-08-25): disparava verifica_status_pagamentos.php (o cron em
+  // lote, até 5 min de execução) para TODO visitante que abrisse a página da
+  // campanha, não só quem estava comprando. Em pico de tráfego isso significava
+  // N execuções concorrentes do script mais pesado do sistema, cada uma
+  // segurando um worker PHP por minutos — risco real de esgotar o servidor
+  // durante o próprio pico de vendas. A confirmação de pagamento já roda pelo
+  // cron de verdade (agendado) e pelo polling individual da tela de pagamento
+  // (verifica_status_pagamentos_unico.php), então esse disparo aqui era
+  // redundante além de perigoso.
 
 </script>
 

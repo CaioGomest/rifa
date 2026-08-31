@@ -490,9 +490,12 @@ function obterNumerosDisponiveis($conn, $campanha_id, $limite = 10) {
             if (function_exists('registrar_debug') && function_exists('debug_esta_ativo') && debug_esta_ativo()) {
                 registrar_debug('obterNumerosDisponiveis inicio limite=' . intval($limite));
             }
-            // Primeiro busca os números já comprados (pendentes ou pagos)
-        $sql = "SELECT numeros_pedido FROM lista_pedidos 
-                WHERE campanha_id = ? AND (status = 0 OR status = 1)";
+            // Números já reservados (pendentes ou pagos) vêm da tabela de controle
+            // numeros_reservados, não mais explodindo o CSV de cada pedido — é a
+            // mesma tabela que garante (via chave primária) que dois pedidos nunca
+            // reivindicam o mesmo número. cota_premiada é sempre um subconjunto do
+            // numeros_pedido de algum pedido, então já vem coberta aqui também.
+        $sql = "SELECT numero FROM numeros_reservados WHERE campanha_id = ?";
         $stmt = $conn->prepare($sql);
         if (!$stmt) {
             error_log("Erro na preparação da query: " . $conn->error);
@@ -500,55 +503,17 @@ function obterNumerosDisponiveis($conn, $campanha_id, $limite = 10) {
         }
 
         $stmt->bind_param("i", $campanha_id);
-        
+
         if (!$stmt->execute()) {
             error_log("Erro ao executar query: " . $stmt->error);
             return [];
         }
 
         $result = $stmt->get_result();
-        // Constrói mapa diretamente para evitar cópias repetidas e array_unique custoso
         $mapa_bloqueados = [];
         while ($row = $result->fetch_assoc()) {
-            if (!empty($row['numeros_pedido'])) {
-                $csv = str_replace(' ', '', $row['numeros_pedido']);
-                $partes = explode(',', $csv);
-                foreach ($partes as $p) {
-                    if ($p === '' || $p === null) continue;
-                    $n = intval($p);
-                    if ($n > 0) $mapa_bloqueados[$n] = true;
-                }
-            }
-        }
-
-        if (function_exists('registrar_debug') && function_exists('debug_esta_ativo') && debug_esta_ativo()) {
-            registrar_debug('obterNumerosDisponiveis numeros_comprados=' . count($mapa_bloqueados));
-        }
-
-
-
-        //adicionado para verificar cotas premiadas usadas (por causa do status pendente)
-        // 🔹 NOVO: Busca cotas premiadas já utilizadas (para evitar duplicação)
-        $sql_cotas_usadas = "SELECT cota_premiada FROM lista_pedidos 
-                            WHERE campanha_id = ? 
-                            AND cota_premiada IS NOT NULL 
-                            AND cota_premiada != '' 
-                            AND (status = 0 OR status = 1)";
-        $stmt_cotas = $conn->prepare($sql_cotas_usadas);
-        $stmt_cotas->bind_param("i", $campanha_id);
-        $stmt_cotas->execute();
-        $result_cotas = $stmt_cotas->get_result();
-        
-        while ($row = $result_cotas->fetch_assoc()) {
-            if (!empty($row['cota_premiada'])) {
-                $csvc = str_replace(' ', '', $row['cota_premiada']);
-                $partes = explode(',', $csvc);
-                foreach ($partes as $p) {
-                    if ($p === '' || $p === null) continue;
-                    $n = intval($p);
-                    if ($n > 0) $mapa_bloqueados[$n] = true;
-                }
-            }
+            $n = intval($row['numero']);
+            if ($n > 0) $mapa_bloqueados[$n] = true;
         }
 
         if (function_exists('registrar_debug') && function_exists('debug_esta_ativo') && debug_esta_ativo()) {
@@ -627,18 +592,11 @@ function count_obterNumerosDisponiveis($conn, $campanha_id) {
         if (function_exists('registrar_debug') && function_exists('debug_esta_ativo') && debug_esta_ativo()) {
             registrar_debug('count_obterNumerosDisponiveis inicio');
         }
-        // Conta o total de números reservados/pagos sem explodir CSV (rápido)
-        // total_numeros = (commas+1) por linha, ignorando vazios
-        $sql_vendidos = "
-            SELECT
-              SUM(
-                CASE
-                  WHEN numeros_pedido IS NULL OR TRIM(numeros_pedido) = '' THEN 0
-                  ELSE 1 + LENGTH(REPLACE(numeros_pedido, ' ', '')) - LENGTH(REPLACE(REPLACE(numeros_pedido, ' ', ''), ',', ''))
-                END
-              ) AS total_vendidos
-            FROM lista_pedidos
-            WHERE campanha_id = ? AND (status = 0 OR status = 1)";
+        // Conta direto na tabela de controle numeros_reservados — um número = uma
+        // linha, então é uma contagem simples e indexada, sem explodir CSV nem
+        // precisar somar cota_premiada à parte (já está incluída, ver
+        // obterNumerosDisponiveis).
+        $sql_vendidos = "SELECT COUNT(*) AS total_vendidos FROM numeros_reservados WHERE campanha_id = ?";
         $stmt = $conn->prepare($sql_vendidos);
         if (!$stmt) { error_log("Erro na preparação da query vendidos: " . $conn->error); return 0; }
         $stmt->bind_param("i", $campanha_id);
@@ -646,27 +604,6 @@ function count_obterNumerosDisponiveis($conn, $campanha_id) {
         $result = $stmt->get_result();
         $row = $result->fetch_assoc();
         $total_vendidos = intval($row['total_vendidos'] ?? 0);
-
-        // Soma de cotas_premiadas usadas (se existirem) – também via contagem de tokens
-        $sql_cotas = "
-            SELECT
-              SUM(
-                CASE
-                  WHEN cota_premiada IS NULL OR TRIM(cota_premiada) = '' THEN 0
-                  ELSE 1 + LENGTH(REPLACE(cota_premiada, ' ', '')) - LENGTH(REPLACE(REPLACE(cota_premiada, ' ', ''), ',', ''))
-                END
-              ) AS total_cotas
-            FROM lista_pedidos
-            WHERE campanha_id = ? AND (status = 0 OR status = 1)";
-        $stmt2 = $conn->prepare($sql_cotas);
-        if ($stmt2) {
-            $stmt2->bind_param("i", $campanha_id);
-            if ($stmt2->execute()) {
-                $res2 = $stmt2->get_result();
-                $row2 = $res2->fetch_assoc();
-                $total_vendidos += intval($row2['total_cotas'] ?? 0);
-            }
-        }
 
         // Busca o total de números da campanha
         $sql_campanha = "SELECT quantidade_numeros FROM campanhas WHERE id = ?";
@@ -692,6 +629,14 @@ function count_obterNumerosDisponiveis($conn, $campanha_id) {
     }
 }
 
+// Libera os números de um pedido cancelado/vencido na tabela de controle
+// numeros_reservados, voltando a disponibilizá-los pra outros clientes. Chamar
+// sempre que um pedido é marcado como cancelado (status = 2).
+function liberaNumerosReservados($conn, $pedido_id) {
+    $stmt = $conn->prepare("DELETE FROM numeros_reservados WHERE pedido_id = ?");
+    $stmt->bind_param("i", $pedido_id);
+    $stmt->execute();
+}
 
 function editaVencedorCampanha($conn, $id_pedido, $cotas_premiadas)
 {

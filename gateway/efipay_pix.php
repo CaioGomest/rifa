@@ -92,6 +92,8 @@ function efipay_gera_pix($conn, $order_id, $amount, $client_name, $client_email,
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PUT');
         curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body_cob));
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_SSLCERT, $abs_cert);
         curl_setopt($ch, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -190,6 +192,8 @@ function efipay_gera_pix($conn, $order_id, $amount, $client_name, $client_email,
                     curl_setopt($chs, CURLOPT_POST, 1);
                     curl_setopt($chs, CURLOPT_POSTFIELDS, json_encode($body_split));
                     curl_setopt($chs, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($chs, CURLOPT_TIMEOUT, 15);
+        curl_setopt($chs, CURLOPT_CONNECTTIMEOUT, 5);
                     curl_setopt($chs, CURLOPT_HTTPHEADER, $headers);
                     curl_setopt($chs, CURLOPT_SSLCERT, $abs_cert);
                     curl_setopt($chs, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -212,6 +216,8 @@ function efipay_gera_pix($conn, $order_id, $amount, $client_name, $client_email,
                     $chv = curl_init("$base_url/v2/gn/split/cob/$txid/vinculo/$split_id");
                     curl_setopt($chv, CURLOPT_CUSTOMREQUEST, 'PUT');
                     curl_setopt($chv, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($chv, CURLOPT_TIMEOUT, 15);
+        curl_setopt($chv, CURLOPT_CONNECTTIMEOUT, 5);
                     curl_setopt($chv, CURLOPT_HTTPHEADER, $headers);
                     curl_setopt($chv, CURLOPT_SSLCERT, $abs_cert);
                     curl_setopt($chv, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -264,6 +270,8 @@ function efipay_gera_pix($conn, $order_id, $amount, $client_name, $client_email,
                             curl_setopt($chsf, CURLOPT_POST, 1);
                             curl_setopt($chsf, CURLOPT_POSTFIELDS, json_encode($body_split_fb));
                             curl_setopt($chsf, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($chsf, CURLOPT_TIMEOUT, 15);
+        curl_setopt($chsf, CURLOPT_CONNECTTIMEOUT, 5);
                             curl_setopt($chsf, CURLOPT_HTTPHEADER, $headers);
                             curl_setopt($chsf, CURLOPT_SSLCERT, $abs_cert);
                             curl_setopt($chsf, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -282,6 +290,8 @@ function efipay_gera_pix($conn, $order_id, $amount, $client_name, $client_email,
                                     $chvf = curl_init("$base_url/v2/gn/split/cob/$txid/vinculo/$novo_split_id");
                                     curl_setopt($chvf, CURLOPT_CUSTOMREQUEST, 'PUT');
                                     curl_setopt($chvf, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($chvf, CURLOPT_TIMEOUT, 15);
+        curl_setopt($chvf, CURLOPT_CONNECTTIMEOUT, 5);
                                     curl_setopt($chvf, CURLOPT_HTTPHEADER, $headers);
                                     curl_setopt($chvf, CURLOPT_SSLCERT, $abs_cert);
                                     curl_setopt($chvf, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -311,6 +321,8 @@ function efipay_gera_pix($conn, $order_id, $amount, $client_name, $client_email,
 
         $chq = curl_init("$base_url/v2/loc/$loc_id/qrcode");
         curl_setopt($chq, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($chq, CURLOPT_TIMEOUT, 15);
+        curl_setopt($chq, CURLOPT_CONNECTTIMEOUT, 5);
         curl_setopt($chq, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($chq, CURLOPT_SSLCERT, $abs_cert);
         curl_setopt($chq, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -397,6 +409,8 @@ function efipay_obter_token($base_url, $client_id, $client_secret, $cert_path, $
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_SSLCERT, $abs_cert);
     curl_setopt($ch, CURLOPT_SSLCERTTYPE, $cert_type);

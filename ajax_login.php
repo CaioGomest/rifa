@@ -26,28 +26,19 @@ if (!validarTelefone($telefone)) {
 // já que a base tem clientes cadastrados nos dois formatos
 $telefone_com_ddi = normalizarTelefoneComDDI($telefone);
 
-// Verifica se o usuário já existe
-$sql = "SELECT
-  usuario_id AS id,
-  usuario_tipo AS tipo,
-  CONCAT(usuario_nome, ' ', usuario_sobrenome) COLLATE utf8mb4_general_ci AS nome
-FROM usuarios
-WHERE usuario_telefone IN (?, ?)
-
-UNION
-
-SELECT
-  id,
-  NULL AS tipo,  -- NULL para clientes (não tem tipo)
-  nome COLLATE utf8mb4_general_ci AS nome
-FROM clientes
-WHERE telefone IN (?, ?)
-
-LIMIT 1
-";
+// CORRIGIDO (2026-08-25): a query fazia UNION com a tabela `usuarios`, então um
+// telefone cadastrado como admin/afiliado logava como admin/afiliado por aqui —
+// sem senha nenhuma, só telefone. Login por telefone sem senha só faz sentido
+// pra cliente (que nunca teve senha nesse fluxo); admin/afiliado sempre precisa
+// da tela de senha de verdade (painel/login.php, que usa password_verify). Ver
+// achado em documentacao/PLANO_REFATORACAO_V2.md.
+$sql = "SELECT id, nome COLLATE utf8mb4_general_ci AS nome
+        FROM clientes
+        WHERE telefone IN (?, ?)
+        LIMIT 1";
 
 $stmt = mysqli_prepare($conn, $sql);
-mysqli_stmt_bind_param($stmt, "ssss", $telefone, $telefone_com_ddi, $telefone, $telefone_com_ddi);
+mysqli_stmt_bind_param($stmt, "ss", $telefone, $telefone_com_ddi);
 mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 $cliente = mysqli_fetch_assoc($result);
@@ -55,34 +46,17 @@ $cliente = mysqli_fetch_assoc($result);
 session_unset(); // limpa todas as variáveis da sessão
 
 if ($cliente) {
-    // Verifica se é um usuário do sistema (tem tipo) ou cliente
-    if ($cliente['tipo'] !== null) {
-        // É um usuário do sistema (admin/afiliado)
-        $_SESSION["usuario"]['usuario_id'] = $cliente['id'];
-        $_SESSION["usuario"]['usuario_tipo'] = $cliente['tipo'];
-        $_SESSION["usuario"]['usuario_nome'] = $cliente['nome'];
-        
-        echo json_encode([
-            'success' => true,
-            'message' => 'Login realizado com sucesso!',
-            'cliente_id' => $cliente['id'],
-            'isCliente' => false,
-            'isUsuarioSistema' => true
-        ]);
-    } else {
-        // É um cliente
-        $_SESSION["usuario"]['cliente_id'] = $cliente['id'];
-        $_SESSION["usuario"]['cliente_tipo'] = 0;
-        $_SESSION["usuario"]['cliente_nome'] = $cliente['nome'];
-        
-        echo json_encode([
-            'success' => true,
-            'message' => 'Login realizado com sucesso!',
-            'cliente_id' => $cliente['id'],
-            'isCliente' => true,
-            'isUsuarioSistema' => false
-        ]);
-    }
+    $_SESSION["usuario"]['cliente_id'] = $cliente['id'];
+    $_SESSION["usuario"]['cliente_tipo'] = 0;
+    $_SESSION["usuario"]['cliente_nome'] = $cliente['nome'];
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'Login realizado com sucesso!',
+        'cliente_id' => $cliente['id'],
+        'isCliente' => true,
+        'isUsuarioSistema' => false
+    ]);
     exit;
 }
 

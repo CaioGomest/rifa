@@ -110,6 +110,7 @@ function gerar_token_acesso($base_url, $config) {
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_TIMEOUT, 30);
     $response = curl_exec($ch);
@@ -152,6 +153,8 @@ function efipay_token($config) {
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_SSLCERT, $abs_cert);
     curl_setopt($ch, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -246,6 +249,7 @@ function cancelaPedidosPendentesAntigos($config) {
             $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
             $stmt->bind_param("i", $order_id);
             $stmt->execute();
+            liberaNumerosReservados($conn, $order_id);
             escreveLog("⚠️ Pedido $order_id cancelado por vencimento (sem gateway associada)");
         }
 
@@ -266,6 +270,7 @@ function verificaEFinalizaEfipay($txid, $order_id, $access_token, $config) {
     $cert_type = ($ext === 'pem') ? 'PEM' : 'P12';
     $ch = curl_init("$base_url/v2/cob/$txid");
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_SSLCERT, $abs_cert);
     curl_setopt($ch, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -310,6 +315,7 @@ function verificaEFinalizaEfipay($txid, $order_id, $access_token, $config) {
     $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
     $stmt->bind_param("i", $order_id);
     $stmt->execute();
+    liberaNumerosReservados($conn, $order_id);
     escreveLog("⚠️ Pedido $order_id cancelado por vencimento (Efipay, status na gateway: $status)");
 }
 
@@ -325,6 +331,7 @@ function verificaEFinalizaPay2m($reference_code, $order_id, $access_token) {
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_TIMEOUT, 30);
     $response = curl_exec($ch);
@@ -368,6 +375,7 @@ function verificaEFinalizaPay2m($reference_code, $order_id, $access_token) {
     $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
     $stmt->bind_param("i", $order_id);
     $stmt->execute();
+    liberaNumerosReservados($conn, $order_id);
     escreveLog("⚠️ Pedido $order_id cancelado por vencimento (Pay2M, status na gateway: $status)");
 }
 
@@ -386,6 +394,7 @@ function verificaPedidoPay2m($reference_code, $order_id, $access_token) {
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_TIMEOUT, 30);
     $response = curl_exec($ch);
@@ -431,6 +440,7 @@ function verificaPedidoPay2m($reference_code, $order_id, $access_token) {
         $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
         $stmt->bind_param("i", $order_id);
         $stmt->execute();
+        liberaNumerosReservados($conn, $order_id);
         escreveLog("⚠️ Pedido $order_id cancelado por expiração na Pay2M");
     } else {
         escreveLog("⏳ Pedido $order_id ainda pendente (aguardando pagamento)");
@@ -450,6 +460,8 @@ function verificaPedidoEfipay($txid, $order_id, $access_token, $config) {
     $cert_type = ($ext === 'pem') ? 'PEM' : 'P12';
     $ch = curl_init("$base_url/v2/cob/$txid");
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_SSLCERT, $abs_cert);
     curl_setopt($ch, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -482,6 +494,7 @@ function verificaPedidoEfipay($txid, $order_id, $access_token, $config) {
         $stmt = $conn->prepare("UPDATE lista_pedidos SET status = 2 WHERE id = ?");
         $stmt->bind_param("i", $order_id);
         $stmt->execute();
+        liberaNumerosReservados($conn, $order_id);
         escreveLog("⚠️ Pedido $order_id cancelado/expirado (Efipay)");
     } else {
         escreveLog("⏳ Pedido $order_id ainda pendente (Efipay)");

@@ -225,6 +225,25 @@ Fora do escopo de limpeza — é feature nova, a pedido do usuário: `painel/cam
 - [ ] **Variante 3 — scroll único com acordeão**: `painel/campanha_novo3.php`. Pendente.
 - [ ] Decisão final do usuário sobre qual variante fica — depois disso, apagar as descartadas e decidir se `painel/campanha.php` (original) é substituído ou removido.
 
+## Componentização dos 5 layouts de campanha (2026-08-25, em andamento)
+
+Fora do escopo de limpeza — a pedido do usuário: `layout_a.php`..`layout_e.php` compartilhavam praticamente os mesmos componentes funcionais (só variando cor/estrutura), mas cada um tinha bugs e recursos que os outros não tinham, sinal de evolução por cópia-e-cola. Plano completo aprovado em `C:\Users\Pichau\.claude\plans\distributed-whistling-pie.md`. Novo diretório `campanha_componentes/` na raiz, partials incluídos via `require` herdando escopo de `campanha.php` (mesmo padrão já usado entre `campanha.php` e os layouts).
+
+- [x] **Lote 1 — bugs de sintaxe/estrutura isolados**: código morto removido (seção "Pacotes de Roleta" já desativada, "Pacotes de Raspadinha" com variável inexistente), tag `</>` inválida, `<h3>` malformado, `</form>` mal posicionado/órfão, `</main></main></main>` triplo. Ver log de 2026-08-25.
+- [x] **Lote 2 — componentes 100% idênticos extraídos**: `_form_comprar_hidden.php`, `_busca_cliente_ganhador.php` + `_ganhador_sorteio.php`, `_login_cadastro.php`, `_ranking_compradores.php` (com SQL convertido para prepared statement), `_compartilhamento.php`. Usados nos 5 layouts; corrigiram de brinde 3 bugs (ranking preso dentro de cotas premiadas em layout_c, borda do botão Cadastrar condicionada ao CPF em layout_c, `<div>` nunca fechado no form de login de layout_c).
+- [x] **Lote 3 (parte 1) — paridade de recursos**: Adição Rápida, Cotas em Dobro e Pacotes Exclusivos agora respeitam os toggles/`?cx=` e existem nos 5 layouts (antes faltavam em b/d e c/e respectivamente); subtítulo adicionado em layout_c; layout_e: descrição da campanha e badge de porcentagem corrigidos (não dependem mais do bloco de pacote-destaque).
+- [x] **Lote 3 (parte 2, parcial)**: corrigido o toggle `habilitar_pacote_promocional`/`?cx=` que faltava em layout_b/d (o grid de pacotes promocionais aparecia sempre, mesmo desligado).
+
+### Pendente (avaliado como alto risco para fazer sem ambiente de teste visual)
+
+- [ ] **`_pacotes_promocionais.php`**: extrair o grid de pacotes promocionais como componente único para os 5 layouts. Não feito porque a/c usam template "card", b/d usam "pílula", e layout_e usa um card de destaque único totalmente diferente — forçar os 3 em um componente sem poder testar no navegador arrisca quebrar o fluxo de compra (é o ponto mais crítico da página: `alterarQuantidadePromocional()`).
+- [ ] **layout_e mostrar todos os pacotes promocionais**: hoje usa só `$pacotes_promocionais_top[0]` (ignora os demais cadastrados) — depende da decisão acima, já que envolve redesenhar a seção de destaque único para uma lista.
+- [ ] **Lote 4 — carrossel**: consolidar o JS de carrossel (hoje espalhado/duplicado entre `campanha.php` e scripts locais dos layouts, com um bug de escopo em `campanha.php` — variáveis `carousel`/`index` declaradas numa closure e usadas em outra — que impede clique/arrasto/restart-autoplay de funcionar em qualquer layout hoje) numa função só, corrigindo o bug de escopo.
+- [ ] **Lote 4 — `die;` em campanha encerrada**: `layout_a/c/d` (2 pontos) matam o script com `die;` ao anunciar vencedor, pulando o `require` do `footer.php` (perde dark mode e alerta via URL). Layout_e não tem esse `die` e é o comportamento correto a replicar nos outros.
+- [ ] **Lote 5 — otimização de Cotas Premiadas**: `layout_d`/`layout_e` fazem 1 query por cota premiada dentro de um loop (`listaPedidos()`, N+1 confirmado) para mostrar status Disponível/Comprado — usuário decidiu manter esse diferencial (não uniformizar com a/b/c, que são estáticos), mas a query deve virar uma única consulta agregada.
+
+Todos os itens pendentes têm risco real de quebrar visualmente ou funcionalmente sem poder abrir o navegador (sem `conexao.php` local funcional nem SSH ativo pro servidor de preview no momento) — retomar quando houver um desses ambientes disponível para checar antes/depois.
+
 ## Como este documento é usado
 
 - Antes de iniciar um novo módulo/fase, atualizar a tabela de status.

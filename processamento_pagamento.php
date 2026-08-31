@@ -9,6 +9,7 @@
     require 'functions/functions_campanhas.php';
     require 'functions/functions_pedidos.php';
     require 'functions/functions_sorteio.php';
+    require 'functions/functions_jogos.php';
 
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
@@ -116,6 +117,8 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => json_encode($payload),
         CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_HTTPHEADER => [
             'Content-Type: application/json',
             'x-api-token: ' . $config['token_utmify']
@@ -198,11 +201,6 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
         $codigo_afiliado = isset($_POST['codigo_afiliado']) ? $_POST['codigo_afiliado'] : NULL;
         $quantidade = isset($_POST['quantidade']) ? intval($_POST['quantidade']) : 0;
         $nome_produto = isset($_POST['nome_produto']) ? $_POST['nome_produto'] : '';
-        $codigo_pacote_roleta = isset($_POST['codigo_pacote_roleta']) ? $_POST['codigo_pacote_roleta'] : NULL;
-        $quantidade_giros_roleta = isset($_POST['quantidade_giros_roleta']) ? intval($_POST['quantidade_giros_roleta']) : 0;
-        $codigo_pacote_raspadinha = isset($_POST['codigo_pacote_raspadinha']) ? $_POST['codigo_pacote_raspadinha'] : NULL;
-        $quantidade_raspadinhas = isset($_POST['quantidade_raspadinhas']) ? intval($_POST['quantidade_raspadinhas']) : 0;
-        $tipo_jogo = isset($_POST['tipo_jogo']) ? $_POST['tipo_jogo'] : NULL;
         $config = listaInformacoes($conn);
 
         if (!$campanha_id || !$valor_total || !$cliente_id)
@@ -216,147 +214,52 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
             throw new Exception("Sessão de cliente inválida.");
         }
 
-        // Se for um jogo (roleta ou raspadinha), processar de forma diferente
-        if ($tipo_jogo && in_array($tipo_jogo, ['roleta', 'raspadinha'])) {
-        $campanha = listaCampanhas($conn, $campanha_id);
-        
-        // Validar se o jogo está habilitado
-        if ($tipo_jogo === 'roleta' && $campanha[0]['habilitar_roleta'] != '1') {
-                throw new Exception("Roleta não está habilitada para esta campanha.");
-        }
-        if ($tipo_jogo === 'raspadinha' && $campanha[0]['habilitar_raspadinha'] != '1') {
-                throw new Exception("Raspadinha não está habilitada para esta campanha.");
-        }
-        
-        // Criar pedido para o jogo
-        $token_pedido = bin2hex(random_bytes(16));
-        $data_criacao = dataBrasil('Y-m-d H:i:s');
-        $data_atualizacao = $data_criacao;
-        $expiration_minutes = 30;
-        
-        // CORRIGIDO (2026-08-24): a chamada original (posicional) desta função tinha um
-        // bug de desalinhamento de argumentos — faltavam 3 argumentos antes de $tipo_jogo,
-        // então seu valor caía no parâmetro quantidade_giros_roleta e a coluna tipo_jogo
-        // ficava sempre null. Detalhe do achado e do impacto em documentacao/PLANO_REFATORACAO_V2.md.
-        $pedido_id = criarPedido($conn, [
-            'cliente_id' => $cliente_id,
-            'campanha_id' => $campanha_id,
-            'afiliado_id' => null,
-            'quantidade' => 1,
-            'valor_total' => $valor_total,
-            'data_criacao' => $data_criacao,
-            'data_atualizacao' => $data_criacao,
-            'nome_produto' => $nome_produto,
-            'token_pedido' => $token_pedido,
-            'numeros_pedido' => '',
-            'expiracao_pedido' => $expiration_minutes,
-            'tipo_jogo' => $tipo_jogo,
-        ]);
-
-        // Salvar somente contadores dos jogos no pedido (sem itens)
-        $campanha_itens = listaCampanhas($conn, $campanha_id);
-        $campData = $campanha_itens[0] ?? [];
-        $metaJogos = [ 'jogos' => [] ];
-
-
-        
-        // Salvar apenas o tipo de jogo que está sendo comprado
-        if ($tipo_jogo === 'roleta' && !empty($campData) && $campData['habilitar_roleta'] == '1') {
-            $qtdGiros = $quantidade_giros_roleta > 0 ? $quantidade_giros_roleta : 0;
-            $metaJogos['jogos']['roleta'] = [
-                'giros_comprados' => $qtdGiros,
-                'giros_restantes' => $qtdGiros,
-            ];
-        }
-        if ($tipo_jogo === 'raspadinha' && !empty($campData) && $campData['habilitar_raspadinha'] == '1') {
-            $qtdRasp = $quantidade_raspadinhas > 0 ? $quantidade_raspadinhas : 0;
-            $metaJogos['jogos']['raspadinha'] = [
-                'cartelas_compradas' => $qtdRasp,
-                'cartelas_restantes' => $qtdRasp,
-            ];
-        }
-        if (!empty($metaJogos['jogos'])) {
-            salvarJogosDoPedido($conn, $pedido_id, $metaJogos);
-        }
-        
-            // Redirecionar para pagamento (somente se gateway OK); caso contrário, voltar com alerta
-            $cliente = listaClientes($conn, $cliente_id);
-            if (!$cliente) throw new Exception("Não foi possível localizar o cliente.");
-            $cliente_nome = $cliente[0]['nome'];
-            $cliente_email = $cliente[0]['email'];
-
-            $gerou = false;
-            if (($config['habilitar_mercadopago'] == 1) && $valor_total > 0 && $config['mercadopago_token_acesso'] != '') {
-                $mercado_pago = mercadopago_gera_pix($conn, $pedido_id, $valor_total, $cliente_nome, $cliente_email, $expiration_minutes, $config);
-                if (is_array($mercado_pago) && isset($mercado_pago['order_id'])) {
-                    $parametro = "order_id=" . $mercado_pago['order_id'];
-                    echo '<script>window.location.href = "pagamento.php?' . $parametro . '";</script>';
-                    exit;
-                }
-            }
-
-            // Se não conseguir gerar PIX, voltar para a campanha com alerta
-            redirecionaErroCampanha($campanha_id, 'Não foi possível gerar o PIX. Tente novamente em alguns instantes.');
-        }
-
-        // Validações por pacotes de jogos agora são centralizadas nos pacotes da campanha (removido uso específico)
+        // CORRIGIDO (2026-08-25): existia um fluxo inteiro de compra direta de giros/
+        // raspadinhas (POST tipo_jogo=roleta|raspadinha), sem UI viva chamando-o (as
+        // únicas funções JS que o acionavam, selecionarPacoteRoleta()/
+        // selecionarPacoteRaspadinha() em campanha.php, não tinham mais nenhum
+        // chamador — vestígio do sistema antigo de "pacotes de roleta/raspadinha
+        // dedicados", já substituído pelos pacotes gerais da campanha). Mesmo sem UI,
+        // o branch aceitava valor_total e quantidade_giros_roleta/quantidade_raspadinhas
+        // direto do POST sem validar contra nenhum pacote real — um POST forjado
+        // concedia qualquer quantidade de giros pagando qualquer valor. Removido por
+        // completo; giros/raspadinhas só são concedidos junto de uma compra de números
+        // (abaixo), com o benefício revalidado contra o pacote realmente configurado.
 
         $token_pedido = bin2hex(random_bytes(16));
         $data_criacao = dataBrasil('Y-m-d H:i:s');
         $data_atualizacao = $data_criacao;
         $campanha = listaCampanhas($conn, $campanha_id);
+
+        // CORRIGIDO (2026-08-25): quantidade_giros_roleta/quantidade_raspadinhas
+        // vinham direto do $_POST e eram gravadas sem checar se o pacote que o
+        // cliente diz ter escolhido (pela quantidade+valor) de fato existe/tem
+        // esse benefício configurado na campanha — um POST forjado reivindicava
+        // qualquer quantidade de giros. Agora resolvido contra os pacotes reais
+        // (pacote_promocional/pacotes_exclusivos) antes de qualquer coisa.
+        $beneficio_jogo = resolveBeneficioJogoPacote($campanha[0], $quantidade, $valor_total);
+        $codigo_pacote_roleta = null;
+        $quantidade_giros_roleta = ($beneficio_jogo && $beneficio_jogo['tipo'] === 'roleta') ? $beneficio_jogo['quantidade'] : 0;
+        $codigo_pacote_raspadinha = null;
+        $quantidade_raspadinhas = ($beneficio_jogo && $beneficio_jogo['tipo'] === 'raspadinha') ? $beneficio_jogo['quantidade'] : 0;
+        $tipo_jogo = null;
 
         if($campanha[0]['habilitar_cotas_em_dobro'])
             $quantidade = $quantidade * 2;
 
-        // Busca números disponíveis limitados (apenas a quantidade necessária)
-        $numeros_disponiveis = obterNumerosDisponiveis($conn, $campanha_id, $quantidade + 20);
-
-        if (empty($numeros_disponiveis)) {
-            throw new Exception("Não há números disponíveis para esta campanha.");
-        }
-
-
-
-
-        // Seleciona os números com base nas cotas premiadas
-        // (cotas_premiadas/status_cotas_premiadas não são usados por obter_numeros_com_premiadas —
-        // removidos da chamada em 2026-08-24, ver documentacao/PLANO_REFATORACAO_V2.md)
-        $numeros_selecionados = obter_numeros_com_premiadas(
-            $quantidade,
-            $numeros_disponiveis,
-            $campanha[0]['premio_cotas_premiadas'] ?? '',
-            $campanha_id,
-            $conn
-        );
-
-
-        // var_dump($numeros_selecionados);
-        // die;
-
-        // Se não houver números suficientes para completar o pacote, volta com alerta
-        if (count($numeros_selecionados) < $quantidade) {
-            redirecionaErroCampanha($campanha_id, 'Números insuficientes para o pacote selecionado.');
-        }
-
-        $numeros_pedido = implode(',', $numeros_selecionados);
-
-        if (empty($quantidade) || empty($valor_total)) {
-            redirecionaErroCampanha($campanha_id, 'Dados inválidos para pagamento.');
-        }
-
+    // Afiliado e cliente não dependem da seleção de números — resolvidos uma vez só.
     $afiliado_id = null;
     $porcentagem_comissao = 0;
     if (isset($_POST['codigo_afiliado']) && !empty($_POST['codigo_afiliado'])) {
-        $query = "SELECT usuario_id, porcentagem_comissao 
-                FROM configuracoes_afiliados 
+        $query = "SELECT usuario_id, porcentagem_comissao
+                FROM configuracoes_afiliados
                 WHERE codigo_afiliado = ?";
-        
+
         $stmt = $conn->prepare($query);
         $stmt->bind_param("s", $_POST['codigo_afiliado']);
         $stmt->execute();
         $result = $stmt->get_result();
-        
+
         if ($result->num_rows > 0) {
             $afiliado = $result->fetch_assoc();
             $afiliado_id = $afiliado['usuario_id'];
@@ -372,91 +275,165 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
     $cliente_email = $cliente[0]['email'];
     $expiration_minutes = 30;
 
+    if (empty($quantidade) || empty($valor_total)) {
+        redirecionaErroCampanha($campanha_id, 'Dados inválidos para pagamento.');
+    }
 
-    // Detecta cotas premiadas selecionadas E verifica se já foram usadas
-    $cotas_premiadas_selecionadas = [];
-    if (!empty($campanha[0]['premio_cotas_premiadas'])) {
-        // Decodifica o JSON das cotas premiadas
-        $dados_cotas = json_decode($campanha[0]['premio_cotas_premiadas'], true);
-        if (is_array($dados_cotas) && !empty($dados_cotas)) {
-            
-            // Extrai apenas as cotas disponíveis (não resgatadas)
-            $cotas_premiadas_disponiveis = [];
-            foreach ($dados_cotas as $item) {
-                if (isset($item['cota']) && (!isset($item['status']) || $item['status'] !== 'resgatada')) {
-                    $cotas_premiadas_disponiveis[] = (string)$item['cota'];
+    // Reserva dos números: sorteio + criação do pedido + reivindicação atômica na
+    // tabela numeros_reservados (chave primária campanha_id+numero garante que o
+    // MySQL recusa dois pedidos com o mesmo número). Se colidir com uma compra
+    // concorrente, desfaz e tenta de novo com um novo sorteio.
+    $pedido_id = null;
+    $numeros_pedido = null;
+    $cota_premiada_str = null;
+    $max_tentativas_reserva = 5;
+
+    for ($tentativa_reserva = 1; $tentativa_reserva <= $max_tentativas_reserva; $tentativa_reserva++) {
+        // Busca números disponíveis limitados (apenas a quantidade necessária)
+        $numeros_disponiveis = obterNumerosDisponiveis($conn, $campanha_id, $quantidade + 20);
+
+        if (empty($numeros_disponiveis)) {
+            throw new Exception("Não há números disponíveis para esta campanha.");
+        }
+
+        // Seleciona os números com base nas cotas premiadas
+        // (cotas_premiadas/status_cotas_premiadas não são usados por obter_numeros_com_premiadas —
+        // removidos da chamada em 2026-08-24, ver documentacao/PLANO_REFATORACAO_V2.md)
+        $numeros_selecionados = obter_numeros_com_premiadas(
+            $quantidade,
+            $numeros_disponiveis,
+            $campanha[0]['premio_cotas_premiadas'] ?? '',
+            $campanha_id,
+            $conn
+        );
+
+        // Se não houver números suficientes para completar o pacote, volta com alerta
+        if (count($numeros_selecionados) < $quantidade) {
+            redirecionaErroCampanha($campanha_id, 'Números insuficientes para o pacote selecionado.');
+        }
+
+        $numeros_pedido_tentativa = implode(',', $numeros_selecionados);
+
+        // Detecta cotas premiadas selecionadas E verifica se já foram usadas
+        $cotas_premiadas_selecionadas = [];
+        if (!empty($campanha[0]['premio_cotas_premiadas'])) {
+            // Decodifica o JSON das cotas premiadas
+            $dados_cotas = json_decode($campanha[0]['premio_cotas_premiadas'], true);
+            if (is_array($dados_cotas) && !empty($dados_cotas)) {
+
+                // Extrai apenas as cotas disponíveis (não resgatadas)
+                $cotas_premiadas_disponiveis = [];
+                foreach ($dados_cotas as $item) {
+                    if (isset($item['cota']) && (!isset($item['status']) || $item['status'] !== 'resgatada')) {
+                        $cotas_premiadas_disponiveis[] = (string)$item['cota'];
+                    }
                 }
-            }
-            
-            // Busca cotas premiadas já utilizadas em outros pedidos (pendentes ou pagos)
-            $sql_cotas_usadas = "SELECT cota_premiada FROM lista_pedidos 
-                                WHERE campanha_id = ? 
-                                AND cota_premiada IS NOT NULL 
-                                AND cota_premiada != '' 
-                                AND (status = 0 OR status = 1)";
-            $stmt_cotas = $conn->prepare($sql_cotas_usadas);
-            $stmt_cotas->bind_param("i", $campanha_id);
-            $stmt_cotas->execute();
-            $result_cotas = $stmt_cotas->get_result();
-            
-            $cotas_ja_usadas = [];
-            while ($row = $result_cotas->fetch_assoc()) {
-                if (!empty($row['cota_premiada'])) {
-                    $cotas_usadas_pedido = array_map('trim', explode(',', $row['cota_premiada']));
-                    $cotas_ja_usadas = array_merge($cotas_ja_usadas, $cotas_usadas_pedido);
+
+                // Busca cotas premiadas já utilizadas em outros pedidos (pendentes ou pagos)
+                $sql_cotas_usadas = "SELECT cota_premiada FROM lista_pedidos
+                                    WHERE campanha_id = ?
+                                    AND cota_premiada IS NOT NULL
+                                    AND cota_premiada != ''
+                                    AND (status = 0 OR status = 1)";
+                $stmt_cotas = $conn->prepare($sql_cotas_usadas);
+                $stmt_cotas->bind_param("i", $campanha_id);
+                $stmt_cotas->execute();
+                $result_cotas = $stmt_cotas->get_result();
+
+                $cotas_ja_usadas = [];
+                while ($row = $result_cotas->fetch_assoc()) {
+                    if (!empty($row['cota_premiada'])) {
+                        $cotas_usadas_pedido = array_map('trim', explode(',', $row['cota_premiada']));
+                        $cotas_ja_usadas = array_merge($cotas_ja_usadas, $cotas_usadas_pedido);
+                    }
                 }
-            }
-            
-            // Filtra apenas cotas que não foram usadas ainda
-            foreach ($numeros_selecionados as $num) {
-                if (in_array($num, $cotas_premiadas_disponiveis) && !in_array($num, $cotas_ja_usadas)) {
-                    $cotas_premiadas_selecionadas[] = $num;
+
+                // Filtra apenas cotas que não foram usadas ainda
+                foreach ($numeros_selecionados as $num) {
+                    if (in_array($num, $cotas_premiadas_disponiveis) && !in_array($num, $cotas_ja_usadas)) {
+                        $cotas_premiadas_selecionadas[] = $num;
+                    }
                 }
             }
         }
-    }
-    $cota_premiada_str = !empty($cotas_premiadas_selecionadas) ? implode(',', $cotas_premiadas_selecionadas) : null;
+        $cota_premiada_str_tentativa = !empty($cotas_premiadas_selecionadas) ? implode(',', $cotas_premiadas_selecionadas) : null;
 
-    // Adiciona cota_premiada ao pedido
-    $query = "INSERT INTO lista_pedidos (cliente_id, campanha_id, afiliado_id, quantidade, valor_total, status, data_criacao, data_atualizacao, nome_produto, token_pedido, numeros_pedido, metodo_pagamento, expiracao_pedido, codigo_pix, qrcode_pix, id_mp, valor_desconto, codigo_pacote_roleta, quantidade_giros_roleta, codigo_pacote_raspadinha, quantidade_raspadinhas, tipo_jogo, cota_premiada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    $stmt = $conn->prepare($query);
-    $status = 0;
-    $metodo_pagamento = null;
-    $codigo_pix = null;
-    $qrcode_pix = null;
-    $id_mp = null;
-    $valor_desconto = null;
-    $data_criacao_var = $data_criacao;
-    $data_atualizacao_var = $data_atualizacao;
-    $nome_produto_var = $nome_produto;
-    $stmt->bind_param(
-        "iiisdssssssssssssssssss",
-        $cliente_id,
-        $campanha_id,
-        $afiliado_id,
-        $quantidade,
-        $valor_total,
-        $status,
-        $data_criacao_var,
-        $data_atualizacao_var,
-        $nome_produto_var,
-        $token_pedido,
-        $numeros_pedido,
-        $metodo_pagamento,
-        $expiration_minutes,
-        $codigo_pix,
-        $qrcode_pix,
-        $id_mp,
-        $valor_desconto,
-        $codigo_pacote_roleta,
-        $quantidade_giros_roleta,
-        $codigo_pacote_raspadinha,
-        $quantidade_raspadinhas,
-        $tipo_jogo,
-        $cota_premiada_str
-    );
-    $stmt->execute();
-    $pedido_id = $stmt->insert_id;
+        // Adiciona cota_premiada ao pedido
+        $query = "INSERT INTO lista_pedidos (cliente_id, campanha_id, afiliado_id, quantidade, valor_total, status, data_criacao, data_atualizacao, nome_produto, token_pedido, numeros_pedido, metodo_pagamento, expiracao_pedido, codigo_pix, qrcode_pix, id_mp, valor_desconto, codigo_pacote_roleta, quantidade_giros_roleta, codigo_pacote_raspadinha, quantidade_raspadinhas, tipo_jogo, cota_premiada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        $stmt = $conn->prepare($query);
+        $status = 0;
+        $metodo_pagamento = null;
+        $codigo_pix = null;
+        $qrcode_pix = null;
+        $id_mp = null;
+        $valor_desconto = null;
+        $data_criacao_var = $data_criacao;
+        $data_atualizacao_var = $data_atualizacao;
+        $nome_produto_var = $nome_produto;
+
+        $conn->begin_transaction();
+
+        $stmt->bind_param(
+            "iiisdssssssssssssssssss",
+            $cliente_id,
+            $campanha_id,
+            $afiliado_id,
+            $quantidade,
+            $valor_total,
+            $status,
+            $data_criacao_var,
+            $data_atualizacao_var,
+            $nome_produto_var,
+            $token_pedido,
+            $numeros_pedido_tentativa,
+            $metodo_pagamento,
+            $expiration_minutes,
+            $codigo_pix,
+            $qrcode_pix,
+            $id_mp,
+            $valor_desconto,
+            $codigo_pacote_roleta,
+            $quantidade_giros_roleta,
+            $codigo_pacote_raspadinha,
+            $quantidade_raspadinhas,
+            $tipo_jogo,
+            $cota_premiada_str_tentativa
+        );
+        $stmt->execute();
+        $pedido_id_tentativa = $stmt->insert_id;
+
+        // Reivindica cada número na tabela de controle — se outro pedido concorrente
+        // pegou algum desses números um instante antes, o INSERT falha por chave
+        // duplicada e a gente desfaz tudo pra tentar de novo com um sorteio novo.
+        $colisao = false;
+        $stmt_reserva = $conn->prepare("INSERT INTO numeros_reservados (campanha_id, numero, pedido_id) VALUES (?, ?, ?)");
+        foreach ($numeros_selecionados as $numero_reservar) {
+            $numero_reservar_int = (int)$numero_reservar;
+            $stmt_reserva->bind_param("iii", $campanha_id, $numero_reservar_int, $pedido_id_tentativa);
+            if (!$stmt_reserva->execute()) {
+                if ($conn->errno == 1062) {
+                    $colisao = true;
+                    break;
+                }
+                throw new Exception("Erro ao reservar número: " . $stmt_reserva->error);
+            }
+        }
+
+        if ($colisao) {
+            $conn->rollback();
+            continue;
+        }
+
+        $conn->commit();
+        $pedido_id = $pedido_id_tentativa;
+        $numeros_pedido = $numeros_pedido_tentativa;
+        $cota_premiada_str = $cota_premiada_str_tentativa;
+        break;
+    }
+
+    if ($pedido_id === null) {
+        throw new Exception("Não foi possível reservar os números — tente novamente em alguns segundos.");
+    }
 
     // Salvar apenas contadores de jogos no pedido (sem itens) - somente se houver quantidade
     $metaJogos = [ 'jogos' => [] ];

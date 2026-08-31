@@ -8,33 +8,10 @@ if (session_status() == PHP_SESSION_NONE) {
 
 header('Content-Type: application/json');
 
-// Função para validar CPF
-function validarCPF($cpf) {
-    // Remove caracteres não numéricos
-    $cpf = preg_replace('/[^0-9]/', '', $cpf);
-    
-    // Verifica se tem 11 dígitos
-    if (strlen($cpf) != 11) {
-        return false;
-    }
-    
-    // Verifica se todos os dígitos são iguais
-    if (preg_match('/(\d)\1{10}/', $cpf)) {
-        return false;
-    }
-    
-    // Calcula os dígitos verificadores
-    for ($t = 9; $t < 11; $t++) {
-        for ($d = 0, $c = 0; $c < $t; $c++) {
-            $d += $cpf[$c] * (($t + 1) - $c);
-        }
-        $d = ((10 * $d) % 11) % 10;
-        if ($cpf[$c] != $d) {
-            return false;
-        }
-    }
-    return true;
-}
+// validarCPF() consolidada em functions/functions_clientes.php (2026-08-25) —
+// era idêntica aqui, e verificar_cliente.php/verificar_cliente_telefone.php
+// não tinham essa mesma validação (uma aceitava CPF inválido, outra nem
+// checava). Agora os 3 usam a mesma regra.
 
 // Verifica telefone já cadastrado considerando tanto o formato sem DDI (dados antigos)
 // quanto com DDI (dados novos), já que a base tem os dois formatos convivendo

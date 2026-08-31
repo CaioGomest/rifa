@@ -13,11 +13,9 @@ header('Content-Type: application/json');
 $config = listaInformacoes($conn);
 $campos_obrigatorios = explode(',', $config['campos_obrigatorios']);
 
-// Função para validar CPF (Apenas números, 11 dígitos)
-function validarCPF($cpf) {
-    $cpf = preg_replace('/\D/', '', $cpf);
-    return strlen($cpf) === 11;
-}
+// validarCPF() consolidada em functions/functions_clientes.php (2026-08-25) —
+// aqui só checava o comprimento (aceitava "00000000000"); agora usa a mesma
+// validação completa (dígitos verificadores) que ajax_cadastro.php já tinha.
 
 // Busca cliente por telefone considerando tanto o formato sem DDI (dados antigos)
 // quanto com DDI (dados novos), já que a base tem os dois formatos convivendo

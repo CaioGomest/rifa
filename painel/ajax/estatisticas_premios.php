@@ -1,4 +1,14 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (empty($_SESSION['usuario']) || (int)($_SESSION['usuario']['usuario_tipo'] ?? 0) !== 1) {
+    http_response_code(403);
+    header('Content-Type: application/json');
+    echo json_encode(['success' => false, 'message' => 'Acesso negado']);
+    exit;
+}
+
 require_once('../../conexao.php');
 
 header('Content-Type: application/json');
@@ -17,8 +27,11 @@ try {
         if (!is_array($jogos)) continue;
 
         foreach (['roleta','raspadinha'] as $tipo) {
-            if (!isset($jogos[$tipo]['resultados']) || !is_array($jogos[$tipo]['resultados'])) continue;
-            foreach ($jogos[$tipo]['resultados'] as $resItem) {
+            // CORRIGIDO (2026-08-25): faltava o nível 'jogos' (estrutura real é
+            // {"jogos": {"roleta": {...}}}), então este contador nunca encontrava
+            // nada e ficava sempre zerado no painel.
+            if (!isset($jogos['jogos'][$tipo]['resultados']) || !is_array($jogos['jogos'][$tipo]['resultados'])) continue;
+            foreach ($jogos['jogos'][$tipo]['resultados'] as $resItem) {
                 if (!is_array($resItem)) continue;
                 if (!isset($resItem['tipo']) || $resItem['tipo'] !== 'premio') continue;
                 $nome = isset($resItem['nome']) ? (string)$resItem['nome'] : '';

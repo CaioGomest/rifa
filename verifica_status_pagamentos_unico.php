@@ -178,6 +178,8 @@ function enviar_utmify_pedido($config, $pedido_id, $platform, $status, $data_cri
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => json_encode($payload),
         CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_HTTPHEADER => [
             'Content-Type: application/json',
             'x-api-token: ' . $config['token_utmify']
@@ -271,16 +273,20 @@ $valor_total = (int)$pedido["valor_total"];
 $cliente_id = (int)$pedido["cliente_id"];
 $status_atual = (int)$pedido["status"];
 
+// As duas funções abaixo já ecoam a resposta JSON completa (e terminam a
+// requisição) — antes o código continuava e ecoava um segundo JSON depois
+// (bug: cada resposta vinha com 2 JSONs colados, obrigando o cliente a
+// sempre refazer a chamada por erro de parse, dobrando a carga do polling).
 if ($metodo_pagamento === 'Pay2M') {
     verificaPedidoPay2m($reference_code, $order_id, $produto_id, $quantidade, $config, $valor_total, $cliente_id, $status_atual);
+    exit;
 } elseif ($metodo_pagamento === 'Efipay') {
     verificaPedidoEfipay($reference_code, $order_id, $produto_id, $quantidade, $config, $valor_total, $cliente_id, $status_atual);
+    exit;
 } else {
     echo json_encode(['status' => 'error', 'message' => 'Método de pagamento não suportado.']);
     exit;
 }
-
-echo json_encode(['status' => 'completed', 'message' => "Verificação finalizada para o pedido #$order_id (token: $token_pedido)."]);
 
 
 // Funções reutilizadas abaixo
@@ -305,6 +311,8 @@ function gerar_token_acesso($base_url, $config)
     curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
 
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     $response = curl_exec($ch);
     curl_close($ch);
@@ -338,6 +346,8 @@ function efipay_token($config)
     curl_setopt($ch, CURLOPT_POST, 1);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_SSLCERT, $abs_cert);
     curl_setopt($ch, CURLOPT_SSLCERTTYPE, $cert_type);
@@ -376,6 +386,8 @@ function verificaPedidoPay2m($reference_code, $order_id, $product_id, $quantity,
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     $response = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -393,9 +405,17 @@ function verificaPedidoPay2m($reference_code, $order_id, $product_id, $quantity,
     }
 
     if ($data['status'] == 'paid') {
-        $conn->query("UPDATE lista_pedidos SET status = '1' WHERE id = '$order_id'");
+        // WHERE status = 0: só processa os efeitos colaterais (UTMify, cotas
+        // premiadas, pixel) se essa chamada foi realmente quem confirmou o
+        // pagamento agora — evita duplicar tudo isso se o webhook e esse
+        // polling chegarem ao mesmo tempo para o mesmo pedido.
+        $conn->query("UPDATE lista_pedidos SET status = '1' WHERE id = '$order_id' AND status = 0");
+        if ($conn->affected_rows === 0) {
+            echo json_encode(['status' => 'approved', 'message' => 'Pedido já estava confirmado.']);
+            return;
+        }
         echo json_encode(['status' => 'approved', 'message' => 'Pedido marcado como PAGO.']);
-        
+
         // Verifica e marca cotas premiadas como resgatadas
         $pedido_info = listaPedidos($conn, $order_id);
         if ($pedido_info && !empty($pedido_info[0])) {
@@ -481,6 +501,7 @@ enviar_utmify_pedido(
 
     } elseif ($data['status'] == 'expired') {
         $conn->query("UPDATE lista_pedidos SET status = '2' WHERE id = '$order_id'");
+        liberaNumerosReservados($conn, $order_id);
         echo json_encode(['status' => 'expired', 'message' => 'Pedido marcado como EXPIRADO.']);
     } else {
         echo json_encode(['status' => $data['status'], 'message' => 'Status atual: ' . $data['status']]);
@@ -505,6 +526,8 @@ function verificaPedidoEfipay($txid, $order_id, $product_id, $quantity, $config,
     $cert_type2 = ($ext2 === 'pem') ? 'PEM' : 'P12';
     $ch = curl_init("$base_url/v2/cob/$txid");
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_SSLCERT, $abs_cert2);
     curl_setopt($ch, CURLOPT_SSLCERTTYPE, $cert_type2);
@@ -518,7 +541,13 @@ function verificaPedidoEfipay($txid, $order_id, $product_id, $quantity, $config,
     $data = json_decode($response, true);
     $status = $data['status'] ?? '';
     if ($status === 'CONCLUIDA') {
-        $conn->query("UPDATE lista_pedidos SET status = '1' WHERE id = '$order_id'");
+        // WHERE status = 0: idem ao caminho Pay2M — evita duplicar efeitos
+        // colaterais se o webhook confirmar o mesmo pedido ao mesmo tempo.
+        $conn->query("UPDATE lista_pedidos SET status = '1' WHERE id = '$order_id' AND status = 0");
+        if ($conn->affected_rows === 0) {
+            echo json_encode(['status' => 'approved', 'message' => 'Pedido já estava confirmado.']);
+            return;
+        }
         $cliente = listaClientes($conn, $cliente_id);
         $created_at = date('Y-m-d H:i:s');
         $nome_produto = '';
@@ -553,6 +582,7 @@ function verificaPedidoEfipay($txid, $order_id, $product_id, $quantity, $config,
         echo json_encode(['status' => 'approved', 'message' => 'Pedido marcado como PAGO (Efipay).']);
     } elseif ($status === 'REMOVIDA_POR_USUARIO_RECEBEDOR' || $status === 'REMOVIDA_PELO_PSP' || $status === 'EXPIRADA') {
         $conn->query("UPDATE lista_pedidos SET status = '2' WHERE id = '$order_id'");
+        liberaNumerosReservados($conn, $order_id);
         echo json_encode(['status' => 'expired', 'message' => 'Pedido marcado como CANCELADO/EXPIRADO (Efipay).']);
     } else {
         echo json_encode(['status' => $status, 'message' => 'Status atual: ' . $status]);

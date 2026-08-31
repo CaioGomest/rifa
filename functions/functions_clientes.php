@@ -43,6 +43,35 @@ if (!function_exists('verificarCampoExistente')) {
     }
 }
 
+// Valida CPF de verdade (11 dígitos, rejeita sequências repetidas, confere os
+// 2 dígitos verificadores) — antes só existia em ajax_cadastro.php; verificar_cliente.php
+// só checava o comprimento (aceitava "00000000000") e verificar_cliente_telefone.php
+// nem validava. Consolidado aqui pra os 3 usarem a mesma regra.
+if (!function_exists('validarCPF')) {
+    function validarCPF($cpf) {
+        $cpf = preg_replace('/[^0-9]/', '', $cpf);
+
+        if (strlen($cpf) != 11) {
+            return false;
+        }
+
+        if (preg_match('/(\d)\1{10}/', $cpf)) {
+            return false;
+        }
+
+        for ($t = 9; $t < 11; $t++) {
+            for ($d = 0, $c = 0; $c < $t; $c++) {
+                $d += $cpf[$c] * (($t + 1) - $c);
+            }
+            $d = ((10 * $d) % 11) % 10;
+            if ($cpf[$c] != $d) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
 function listaClientes($conn, $id = null, $nome = null, $email = null, $telefone = null, $cpf = null, $data_inicio = null, $data_fim = null, $order_by = null, $limite = null, $pular = null)
 {
     // Início da query

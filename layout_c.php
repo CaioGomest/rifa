@@ -1,20 +1,7 @@
 <main class="container mx-auto px-0 py-8">
       <section class="w-full md:w-4/5 lg:w-2/4 mx-auto relative -top-12" style="margin-bottom: 0px;">
 
-        <?php
-        // Buscar informações do cliente ganhador
-        $cliente_ganhador = null;
-        if (!empty($campanhas[0]['vencedor_sorteio']) && !empty($campanhas[0]['numero_sorteio'])) {
-          $sql_cliente = "SELECT id, nome, email, telefone FROM clientes WHERE telefone = ?";
-          $stmt_cliente = $conn->prepare($sql_cliente);
-          $stmt_cliente->bind_param("s", $campanhas[0]['vencedor_sorteio']);
-          $stmt_cliente->execute();
-          $result_cliente = $stmt_cliente->get_result();
-          if ($result_cliente->num_rows > 0) {
-            $cliente_ganhador = $result_cliente->fetch_assoc();
-          }
-        }
-        ?>
+        <?php require __DIR__ . '/campanha_componentes/_busca_cliente_ganhador.php'; ?>
 
         <?php if (!empty($campanhas[0]['vencedor_sorteio']) && !empty($campanhas[0]['numero_sorteio'])): ?>
           <div class="bg-green-600 text-white rounded-lg p-4 text-center mb-4">
@@ -206,23 +193,13 @@
             die;
           ?>
           <!-- Ações -->
-          <div class="flex justify-start gap-2 px-4 pb-3 bg-white dark:bg-[#27272A] secao-compra mt-2">
-            <?php if (!$modo_exclusivo && $config['habilitar_compartilhamento'] == '1'): ?>
-              <button onclick="compartilharCampanha()"
-                class="flex-1 sm:flex-none sm:w-[35%] md:w-[30%] l2-btn py-1.5 rounded-lg flex items-center justify-center gap-2">
-                <i class="fas fa-share text-sm"></i><span class="text-[12px] sm:text-sm">Compartilhar</span>
-              </button>
-            <?php endif; ?>
-            <?php if (!empty($campanhas[0]['url_regulamento'])): ?>
-              <a href="<?php echo $campanhas[0]['url_regulamento']; ?>" target="_blank"
-                class="flex-1 sm:flex-none sm:w-[35%] md:w-[30%]">
-                <div
-                  class="cursor-pointer bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 rounded-lg py-1.5 px-2 flex items-center justify-center">
-                  <span class="text-black dark:text-white text-[12px] sm:text-sm font-medium">Regulamento</span>
-                </div>
-              </a>
-            <?php endif; ?>
-          </div>
+          <?php
+          $compartilhamento_wrapper_classe = 'flex justify-start gap-2 px-4 pb-3 bg-white dark:bg-[#27272A] secao-compra mt-2';
+          $compartilhamento_cor = '#cc007b';
+          $compartilhamento_cor_texto = 'white';
+          $compartilhamento_segundo_botao = 'regulamento';
+          require __DIR__ . '/campanha_componentes/_compartilhamento.php';
+          ?>
           <?php if ($campanhas[0]['habilitar_barra_progresso'] == '1'): ?>
             <div class="mt-4 mx-4 secao-compra">
               <div class="w-full bg-gray-300 dark:bg-gray-500 rounded-full h-6 mb-2 relative overflow-hidden">
@@ -244,10 +221,21 @@
               <?php echo $campanhas[0]['descricao']; ?>
             </div>
           <?php endif; ?>
+          <?php if (!empty($campanhas[0]['subtitulo'])): ?>
+            <p class="text-sm text-gray-400 mt-2 mx-4 secao-compra"><?php echo $campanhas[0]['subtitulo']; ?></p>
+          <?php endif; ?>
 
+          <!-- Notificação de Cotas em Dobro -->
+          <?php
+          $cotas_dobro_wrapper_classe = 'secao-compra my-4 mx-4';
+          require __DIR__ . '/campanha_componentes/_cotas_em_dobro.php';
+          ?>
 
-
-
+          <!-- Pacotes exclusivos -->
+          <?php
+          $pacotes_exclusivos_wrapper_classe = 'secao-compra my-4 mx-4';
+          require __DIR__ . '/campanha_componentes/_pacotes_exclusivos.php';
+          ?>
 
           <!-- Quantidade + Slider -->
           <div class="px-4 pb-4 bg-gray-100 dark:bg-[#27272A] secao-compra">
@@ -285,7 +273,7 @@
 
           <!-- Adição Rápida -->
           <?php if (!$modo_exclusivo && $campanhas[0]['habilitar_adicao_rapida'] == '1'): ?>
-            <h3 class="text-lg font-bold text-green-500 uppercase text-center mb-[6px]"></h3>Adição Rápida</h3>
+            <h3 class="text-lg font-bold text-green-500 uppercase text-center mb-[6px]">Adição Rápida</h3>
             <div class="px-4 pb-4 bg-gray-100 dark:bg-[#27272A] secao-compra">
               <div class="grid grid-cols-3 gap-2">
                 <?php $incrementos = [50, 100, 250, 500, 1000];
@@ -344,14 +332,7 @@
               onsubmit="return validarCompra(event)" class="secao-compra">
 
 
-              <input type="hidden" name="campanha_id" value="<?php echo $id; ?>">
-              <input type="hidden" name="valor_total" id="valor_total"
-                value="<?php echo $campanhas[0]['preco'] * $compra_minima; ?>">
-              <input type="hidden" name="cliente_id" id="cliente_id" value="">
-              <input type="hidden" name="quantidade" id="quantidade" value="<?php echo $compra_minima; ?>">
-              <input type="hidden" name="numeros_solicitados" id="numeros_solicitados" value="">
-              <input type="hidden" name="nome_produto" value="<?php echo htmlspecialchars($campanhas[0]['nome']); ?>">
-              <input type="hidden" name="codigo_afiliado" value="<?php echo $codigo_afiliado; ?>">
+              <?php require __DIR__ . '/campanha_componentes/_form_comprar_hidden.php'; ?>
 
 
 
@@ -374,7 +355,6 @@
                     </button>
                   </div>
                 </div>
-              </form>
 
               <div class="w-full flex flex-col gap-2 mt-2 secao-compra justify-center items-end">
                 <button onclick="verificarLogin('titulos')"
@@ -384,134 +364,20 @@
                 </button>
               </div>
             <?php } ?>
+              </form>
           </div>
 
           <!-- Sistema de Login/Cadastro Inline (Layout 2) -->
-          <div id="loginCadastroContainerLayout1" class="hidden w-full login-container">
-            <!-- Sistema de Login -->
-            <div class="rounded-lg shadow-lg p-6 mb-6 bg-gray-100 dark:bg-[#27272A]">
-              <h3 class="text-xl font-bold mb-6 text-center text-gray-800 dark:text-white">Digite seu número</h3>
-              <!-- Formulário de Login -->
-              <form id="formLoginInline" class="space-y-4 mb-6">
-                <div class="relative">
-                  <label class="block text-gray-700 dark:text-gray-300 mb-2">Número de celular</label>
-                  <div class="relative">
-                    <i class="fas fa-phone absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                    <input type="tel" name="telefone" required
-                      class="w-full bg-gray-200 dark:bg-[#27272A] border border-gray-300 dark:border-gray-600 rounded-lg pl-10 pr-4 py-3 text-gray-800 dark:text-white"
-                      placeholder="(11) 99999-9999">
-                  </div>
-
-                  <div style="border: 2px solid #cc007b; padding: 3px;" class="rounded-xl my-3">
-
-                    <button type="submit"
-                      class="bg-[#cc007b] hover:bg-[#cc007b]  text-white w-full py-3 rounded-lg text-lg font-bold transition-colors">Entrar</button>
-
-                  </div>
-              </form>
-              <div class="text-center">
-              </div>
-
-
-              <div class="flex justify-center">
-                <button onclick="mostrarCadastro()"
-                  class="border border-[#cc007b] text-[#cc007b] bg-transparent hover:bg-[#cc007b] hover:text-white px-6 py-2 rounded-lg text-sm font-medium transition-colors">Primeira
-                  vez? Cadastre-se</button>
-              </div>
-            </div>
-
-
-
-<div class="flex justify-between mt-4">
-          <button onclick="voltarParaCompra()"
-            class="bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-lg flex items-center transition-colors">
-            <i class="fas fa-arrow-left mr-2"></i>
-            Voltar
-          </button>
-        </div>
-
-
-            <!-- Mensagem de Erro -->
-          </div>
-
-
-
-
-          <!-- Formulário de Cadastro Inline -->
-          <div id="cadastroContainerLayout1" class="hidden w-full">
-            <div class="rounded-lg shadow-lg p-6 mb-6 bg-gray-100 dark:bg-[#27272A]">
-              <h3 class="text-xl font-bold mb-6 text-center text-gray-800 dark:text-white">Cadastro</h3>
-              <form id="formCadastroInline" class="space-y-4">
-                <div class="relative">
-                  <label class="block text-gray-700 dark:text-gray-300 mb-2"><i
-                      class="fas fa-phone mr-2"></i>Telefone</label>
-                  <div class="relative">
-                    <i class="fas fa-phone absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                    <input type="tel" name="telefone" required
-                      class="w-full bg-gray-200 dark:bg-[#27272A] border border-gray-300 dark:border-gray-600 rounded-lg pl-10 pr-4 py-3 text-gray-800 dark:text-white"
-                      placeholder="(11) 99999-9999">
-                  </div>
-                </div>
-                <?php if (empty($campos_obrigatorios) || in_array('nome', $campos_obrigatorios)): ?>
-                  <div class="relative">
-                    <label class="block text-gray-700 dark:text-gray-300 mb-2">Nome Completo</label>
-                    <div class="relative">
-                      <i class="fas fa-user absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                      <input type="text" name="nome" <?php echo in_array('nome', $campos_obrigatorios) ? 'required' : ''; ?>
-                        class="w-full bg-gray-200 dark:bg-[#27272A] border border-gray-300 dark:border-gray-600 rounded-lg pl-10 pr-4 py-3 text-gray-800 dark:text-white"
-                        placeholder="Digite seu nome completo">
-                    </div>
-                  </div>
-                <?php endif; ?>
-                <?php if (empty($campos_obrigatorios) || in_array('email', $campos_obrigatorios)): ?>
-                  <div class="relative">
-                    <label class="block text-gray-700 dark:text-gray-300 mb-2">E-mail</label>
-                    <div class="relative">
-                      <i class="fas fa-envelope absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                      <input type="email" name="email" <?php echo in_array('email', $campos_obrigatorios) ? 'required' : ''; ?>
-                        class="w-full bg-gray-200 dark:bg-[#27272A] border border-gray-300 dark:border-gray-600 rounded-lg pl-10 pr-4 py-3 text-gray-800 dark:text-white"
-                        placeholder="Digite seu e-mail">
-                    </div>
-                  </div>
-                <?php endif; ?>
-                <?php if (in_array('cpf', $campos_obrigatorios)): ?>
-                  <div class="relative">
-                    <label class="block text-gray-700 dark:text-gray-300 mb-2">CPF</label>
-                    <div class="relative">
-                      <i class="fas fa-id-card absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                      <input type="text" name="cpf" required
-                        class="w-full bg-gray-200 dark:bg-[#27272A] border border-gray-300 dark:border-gray-600 rounded-lg pl-10 pr-4 py-3 text-gray-800 dark:text-white"
-                        placeholder="Digite seu CPF">
-                    </div>
-                  </div>
-
-                  <div style="border: 2px solid #cc007b; padding: 3px;" class="rounded-xl"> <?php endif; ?>
-                  <button type="submit"
-                    class="bg-[#cc007b] hover:bg-[#cc007b]  text-white w-full py-3 rounded-lg text-lg font-bold transition-colors">Cadastrar</button>
-              </form>
-              <div class="text-center mt-0">
-              </div>
-
-            </div>
-
-
-            <button onclick="voltarParaLogin()"
-              class="text-blue-500 hover:text-blue-600 text-sm font-medium transition-colors">Já tenho cadastro,
-              fazer login</button>
-          </div>
-          
-          
-          
-          
-        </div>
-
-        <!-- Botões de Navegação -->
-        
-        </div>
-        
-        
-        
-        
+          <?php
+          $login_id_sufixo = 'Layout1';
+          $cor_login_destaque = '#cc007b';
+          $cor_login_borda_card = '';
+          $cor_login_bg_card_dark = '#27272A';
+          $login_botao_voltar_estilo = 'solido';
+          $login_titulo = 'Digite seu número';
+          $login_input_telefone_destacado = false;
+          require __DIR__ . '/campanha_componentes/_login_cadastro.php';
+          ?>
 
         <!-- Confirmação de Compra (sessão inline para todos os layouts) -->
         <section id="confirmacaoCompraContainer" class="hidden w-full">
@@ -586,132 +452,12 @@
                 <?php echo $campanhas[0]['descricao_cotas_premiadas']; ?>
               </p>
 
-
-
-
-
-
-
-
-              <!-- top compradores -->
-              <?php
-              if ($campanhas[0]['selecionar_top_ganhadores'] == '1'):
-                $filtro_periodo_top_ganhadores = json_decode($campanhas[0]['filtro_periodo_top_ganhadores'], true);
-                if (!isset($filtro_periodo_top_ganhadores['filtro']))
-                  $filtro_periodo_top_ganhadores['filtro'] = 'ultimo_mes';
-
-                // Se o filtro for 'ontem' e não houver resultados, usar 'ultimo_mes' como fallback
-                if ($filtro_periodo_top_ganhadores['filtro'] == 'ontem') {
-                  $data_inicio = date('Y-m-d H:i:s', strtotime('-1 day'));
-                  $data_fim = $data_inicio;
-
-                  // Testar se há dados para ontem
-                  $teste_ontem = "SELECT COUNT(*) as total FROM lista_pedidos WHERE campanha_id = $id AND status = 1 AND DATE(data_criacao) = DATE('$data_inicio')";
-                  $result_teste = $conn->query($teste_ontem);
-                  if ($result_teste) {
-                    $dados_ontem = $result_teste->fetch_assoc();
-                    if ($dados_ontem['total'] == 0) {
-                      // Se não há dados de ontem, usar último mês
-                      $filtro_periodo_top_ganhadores['filtro'] = 'ultimo_mes';
-                      // Debug removido para produção
-                    }
-                  }
-                }
-
-                switch ($filtro_periodo_top_ganhadores['filtro']) {
-                  case 'hoje':
-                    $data_inicio = date('Y-m-d H:i:s');
-                    $data_fim = date('Y-m-d H:i:s');
-                    break;
-
-                  case 'ontem':
-                    $data_inicio = date('Y-m-d H:i:s', strtotime('-1 day'));
-                    $data_fim = $data_inicio; // ontem apenas
-                    break;
-
-                  case 'ultimo_mes':
-                    $data_inicio = date('Y-m-d H:i:s', strtotime('-30 days'));
-                    $data_fim = date('Y-m-d H:i:s');
-                    break;
-
-                  case 'personalizado':
-
-                    $data_inicio = explode(' até ', $filtro_periodo_top_ganhadores['valor'])[0];
-                    $data_fim = explode(' até ', $filtro_periodo_top_ganhadores['valor'])[1];
-                    break;
-                }
-
-                // Buscar top compradores da campanha
-                $top_compradores = listaClientesTopCompradores($conn, $id, $data_inicio, $data_fim, $campanhas[0]['quantidade_ranking']);
-                // var_dump( $data_inicio);
-                // var_dump( $data_fim);
-                // var_dump( $campanhas[0]['quantidade_ranking']);
-                // Se não há resultados e o filtro é 'ontem', tentar com 'ultimo_mes'
-                if (empty($top_compradores) && $filtro_periodo_top_ganhadores['filtro'] == 'ontem') {
-                  // Debug removido para produção
-                  $data_inicio_fallback = date('Y-m-d H:i:s', strtotime('-30 days'));
-                  $data_fim_fallback = date('Y-m-d H:i:s');
-                  $top_compradores = listaClientesTopCompradores($conn, $id, $data_inicio_fallback, $data_fim_fallback, $campanhas[0]['quantidade_ranking']);
-
-                  if (!empty($top_compradores)) {
-                    // Debug removido para produção
-                    $data_inicio = $data_inicio_fallback;
-                    $data_fim = $data_fim_fallback;
-                  }
-                }
-
-                if (!empty($top_compradores)): ?>
-                  <div class="w-full px-4 mb-2 secao-compra">
-                    <p class="text-sm font-medium text-black dark:text-white mb-2">🏆 Top Compradores</p>
-                    <div class="grid grid-cols-1 gap-2">
-                      <?php
-                      $posicao = 1;
-                      foreach ($top_compradores as $comprador):
-                        $medalha = '';
-                        if ($posicao == 1)
-                          $medalha = '🥇';
-                        else if ($posicao == 2)
-                          $medalha = '🥈';
-                        else if ($posicao == 3)
-                          $medalha = '🥉';
-                        ?>
-                        <div class="bg-gray-100 dark:bg-gray-600 p-3 rounded-lg flex items-center justify-between">
-                          <div class="flex items-center gap-2">
-                            <span class="text-yellow-400 font-bold"><?php echo $medalha; ?>#<?php echo $posicao++; ?></span>
-                            <span
-                              class="text-black dark:text-white"><?php echo htmlspecialchars($comprador['cliente_nome']); ?></span>
-                          </div>
-                          <div class="flex items-center gap-4">
-                            <div class="text-sm text-gray-400">
-                              R$ <?php echo number_format($comprador['valor_total'], 2, ',', '.'); ?>
-                            </div>
-                            <div class="text-green-400">
-                              <?php echo $comprador['total_comprado']; ?> cotas
-                            </div>
-                          </div>
-                        </div>
-                      <?php endforeach; ?>
-                    </div>
-                    <?php if (!empty($campanhas[0]['descricao_top_compradores'])): ?>
-                      <p class="text-sm text-gray-400 mt-2">
-                        <?php echo $campanhas[0]['descricao_top_compradores']; ?>
-                      </p>
-                    <?php endif; ?>
-                  </div>
-                <?php endif; ?>
-              <?php endif; ?>
-
-
-
-
-
-
-
             </div>
           <?php endif;
         endif; ?>
 
-
+        <!-- top compradores -->
+        <?php require __DIR__ . '/campanha_componentes/_ranking_compradores.php'; ?>
 
 
         </div>
@@ -827,59 +573,4 @@
 
 
     <!-- Seção de Ganhadores -->
-    <?php
-    // Buscar informações do cliente ganhador
-    $cliente_ganhador = null;
-    if (!empty($campanhas[0]['vencedor_sorteio']) && !empty($campanhas[0]['numero_sorteio'])) {
-      // Buscar cliente por telefone (vencedor_sorteio)
-      $sql_cliente = "SELECT id, nome, email, telefone FROM clientes WHERE telefone = ?";
-      $stmt_cliente = $conn->prepare($sql_cliente);
-      $stmt_cliente->bind_param("s", $campanhas[0]['vencedor_sorteio']);
-      $stmt_cliente->execute();
-      $result_cliente = $stmt_cliente->get_result();
-      if ($result_cliente->num_rows > 0) {
-        $cliente_ganhador = $result_cliente->fetch_assoc();
-      }
-    }
-    ?>
-
-    <?php if (!empty($campanhas[0]['vencedor_sorteio']) && !empty($campanhas[0]['numero_sorteio'])): ?>
-      <div class="w-full px-4 mb-2 secao-compra">
-        <div class="flex items-center gap-2 mb-4">
-          <span class="text-2xl">😊</span>
-          <h3 class="text-lg font-semibold text-black dark:text-white">Ganhadores</h3>
-          <span class="text-sm text-gray-500">Os sortudos!</span>
-        </div>
-
-        <div class="bg-white dark:bg-[#3F3F46] rounded-lg p-4 shadow-lg">
-          <div class="flex items-start gap-4">
-            <div class="w-16 h-16 bg-gray-200 dark:bg-gray-600 rounded-full flex items-center justify-center"><i
-                class="fas fa-user text-2xl text-gray-400"></i>
-            </div>
-
-            <div class="flex-1">
-              <h4 class="text-lg font-bold text-black dark:text-white mb-1">
-                <?php echo htmlspecialchars($cliente_ganhador ? $cliente_ganhador['nome'] : $campanhas[0]['vencedor_sorteio']); ?>
-              </h4>
-              <p class="text-gray-600 dark:text-gray-300 mb-2">
-                <?php echo htmlspecialchars($campanhas[0]['nome']); ?>
-              </p>
-
-              <div class="flex items-center gap-4 text-sm text-gray-500">
-                <div class="flex items-center gap-1">
-                  <span class="text-green-500">★</span>
-                  <span>Título: <?php echo htmlspecialchars($campanhas[0]['numero_sorteio']); ?></span>
-                </div>
-
-                <?php if (!empty($campanhas[0]['data_sorteio'])): ?>
-                  <div class="flex items-center gap-1">
-                    <span class="text-green-500">📅</span>
-                    <span>Sorteado Em: <?php echo date('d/m/Y', strtotime($campanhas[0]['data_sorteio'])); ?></span>
-                  </div>
-                <?php endif; ?>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    <?php endif; ?>
+    <?php require __DIR__ . '/campanha_componentes/_ganhador_sorteio.php'; ?>

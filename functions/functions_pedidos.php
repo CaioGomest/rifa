@@ -258,7 +258,12 @@ function criarPedido($conn, array $dados)
 
     function cancelarPedido($conn, $pedido_id) {
         $query = "UPDATE lista_pedidos SET status = 2, data_atualizacao = NOW() WHERE id = " . mysqli_real_escape_string($conn, $pedido_id);
-        return mysqli_query($conn, $query);
+        $resultado = mysqli_query($conn, $query);
+        // Libera os números reservados por esse pedido pra outros clientes poderem comprá-los.
+        $stmt_libera = $conn->prepare("DELETE FROM numeros_reservados WHERE pedido_id = ?");
+        $stmt_libera->bind_param("i", $pedido_id);
+        $stmt_libera->execute();
+        return $resultado;
     }
 
     function buscaPedido($conn, $pedido_id) {
@@ -438,40 +443,57 @@ function criarPedido($conn, array $dados)
         return null;
     }
 
-    // Atualiza saldos de jogos nos contadores do pedido
+    // Atualiza saldos de jogos nos contadores do pedido.
+    // CORRIGIDO (2026-08-25): fazia SELECT -> decrementa em PHP -> UPDATE sem lock,
+    // permitindo que dois cliques/requisições concorrentes lessem o mesmo saldo antes
+    // de qualquer uma escrever, concedendo créditos extras. Agora usa transação com
+    // SELECT ... FOR UPDATE, mesmo padrão já usado em decrementarQuantidadeItem()
+    // (functions_campanhas.php) para o mesmo tipo de problema.
     function consumirJogoDoPedido($conn, $pedido_id, $tipo) {
         $pedido_id = intval($pedido_id);
         $tipo = $tipo === 'roleta' ? 'roleta' : ($tipo === 'raspadinha' ? 'raspadinha' : null);
         if (!$tipo) return [ 'success' => false, 'message' => 'Tipo inválido' ];
 
-        $dados = obterJogosDoPedido($conn, $pedido_id);
-        if (!isset($dados['jogos'])) $dados['jogos'] = [];
-        if (!isset($dados['jogos'][$tipo])) {
-            return [ 'success' => false, 'message' => 'Jogo não disponível neste pedido' ];
-        }
-
-        $registro = $dados['jogos'][$tipo];
         $campoColuna = $tipo === 'roleta' ? 'quantidade_giros_roleta' : 'quantidade_raspadinhas';
         $campoRestantes = $tipo === 'roleta' ? 'giros_restantes' : 'cartelas_restantes';
 
-        $restantes = isset($registro[$campoRestantes]) ? intval($registro[$campoRestantes]) : 0;
-        if ($restantes <= 0) {
-            return [ 'success' => false, 'message' => 'Sem créditos disponíveis' ];
+        mysqli_begin_transaction($conn);
+        try {
+            $stmt = mysqli_prepare($conn, "SELECT jogos FROM lista_pedidos WHERE id = ? FOR UPDATE");
+            mysqli_stmt_bind_param($stmt, 'i', $pedido_id);
+            mysqli_stmt_execute($stmt);
+            $res = mysqli_stmt_get_result($stmt);
+            $row = $res ? mysqli_fetch_assoc($res) : null;
+            if (!$row) throw new Exception('Pedido não encontrado');
+
+            $dados = !empty($row['jogos']) ? json_decode($row['jogos'], true) : null;
+            if (!is_array($dados)) $dados = obterJogosDoPedido($conn, $pedido_id);
+            if (!isset($dados['jogos'])) $dados['jogos'] = [];
+            if (!isset($dados['jogos'][$tipo])) {
+                mysqli_rollback($conn);
+                return [ 'success' => false, 'message' => 'Jogo não disponível neste pedido' ];
+            }
+
+            $restantes = isset($dados['jogos'][$tipo][$campoRestantes]) ? intval($dados['jogos'][$tipo][$campoRestantes]) : 0;
+            if ($restantes <= 0) {
+                mysqli_rollback($conn);
+                return [ 'success' => false, 'message' => 'Sem créditos disponíveis' ];
+            }
+
+            $restantes -= 1;
+            $dados['jogos'][$tipo][$campoRestantes] = $restantes;
+
+            $json = json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $stmtUpd = mysqli_prepare($conn, "UPDATE lista_pedidos SET jogos = ?, $campoColuna = GREATEST(COALESCE($campoColuna,0)-1,0) WHERE id = ?");
+            mysqli_stmt_bind_param($stmtUpd, 'si', $json, $pedido_id);
+            if (!mysqli_stmt_execute($stmtUpd)) throw new Exception('Falha ao salvar saldo');
+
+            mysqli_commit($conn);
+            return [ 'success' => true, 'restantes' => $restantes ];
+        } catch (Exception $e) {
+            mysqli_rollback($conn);
+            return [ 'success' => false, 'message' => $e->getMessage() ];
         }
-
-        // Decrementa
-        $restantes -= 1;
-        $dados['jogos'][$tipo][$campoRestantes] = $restantes;
-
-        // Atualiza contadores persistidos
-        salvarJogosDoPedido($conn, $pedido_id, $dados);
-
-        // Atualiza coluna herdada para refletir no front que lê do pedido
-        $stmt = $conn->prepare("UPDATE lista_pedidos SET $campoColuna = GREATEST(COALESCE($campoColuna,0)-1,0) WHERE id = ?");
-        $stmt->bind_param("i", $pedido_id);
-        $stmt->execute();
-
-        return [ 'success' => true, 'restantes' => $restantes ];
     }
 
     // Registra o resultado de um jogo (ganho/perda) dentro do JSON 'jogos' do pedido
@@ -516,38 +538,3 @@ function criarPedido($conn, array $dados)
         return [ 'success' => false, 'message' => 'Falha ao salvar resultado' ];
     }
 
-    // Marca um prêmio como resgatado no JSON 'jogos' do pedido
-    function marcarPremioResgatado($conn, $pedido_id, $nomePremio) {
-        $pedido_id = intval($pedido_id);
-        $nomePremio = (string)$nomePremio;
-        if ($pedido_id <= 0 || $nomePremio === '') {
-            return [ 'success' => false, 'message' => 'Parâmetros inválidos' ];
-        }
-
-        $dados = obterJogosDoPedido($conn, $pedido_id);
-        if (!isset($dados['jogos'])) return [ 'success' => false, 'message' => 'Sem jogos neste pedido' ];
-
-        $alterou = false;
-        foreach (['roleta','raspadinha'] as $tipo) {
-            if (!isset($dados['jogos'][$tipo]['premios']) || !is_array($dados['jogos'][$tipo]['premios'])) continue;
-            foreach ($dados['jogos'][$tipo]['premios'] as $idx => $premio) {
-                $nome = is_array($premio) && isset($premio['nome']) ? (string)$premio['nome'] : (string)$premio;
-                $jaResgatado = is_array($premio) && !empty($premio['resgatado']);
-                
-                // Verifica se o nome corresponde E se ainda não foi resgatado
-                if ($nome === $nomePremio && !$jaResgatado) {
-                    if (!is_array($premio)) { $premio = ['nome' => $nome]; }
-                    $premio['resgatado'] = true;
-                    $premio['data_resgate'] = date('c');
-                    $dados['jogos'][$tipo]['premios'][$idx] = $premio;
-                    $alterou = true;
-                    break 2; // Para os dois loops - encontrou e marcou apenas o primeiro
-                }
-            }
-        }
-
-        if (!$alterou) return [ 'success' => false, 'message' => 'Prêmio não encontrado ou já resgatado' ];
-
-        $ok = salvarJogosDoPedido($conn, $pedido_id, $dados);
-        return [ 'success' => $ok ? true : false ];
-    }

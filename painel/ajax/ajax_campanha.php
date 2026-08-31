@@ -1,5 +1,17 @@
 <?php
-require_once("../admin/conexao.php");
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (empty($_SESSION['usuario']) || (int)($_SESSION['usuario']['usuario_tipo'] ?? 0) !== 1) {
+    http_response_code(403);
+    header('Content-Type: application/json');
+    echo json_encode(['success' => false, 'message' => 'Acesso negado']);
+    exit;
+}
+
+// Caminho corrigido (2026-08-25): apontava pra "../admin/conexao.php", pasta
+// que não existe — esse endpoint nunca funcionou.
+require_once("../../conexao.php");
 require_once("../../functions/functions_campanhas.php");
 
 header('Content-Type: application/json');

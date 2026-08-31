@@ -34,6 +34,8 @@
 			curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
 			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
 			$resposta = curl_exec($ch);
 			curl_close($ch);
 			$payment_info = json_decode($resposta, true);        
@@ -64,51 +66,57 @@
 			{    
 				
 					//writeLog("pagamento aprovado.");
-				if ($status_order == '0') 
+				if ($status_order == '0')
 				{
-					// writeLog("ver numeros que estao sendo pegos do lista_pedidos: " . json_encode($numeros_pedidos));
-					if ($config['habilitar_api_facebook'] == '1')
-					{
-						echo "
-						<script>
-						!function(f,b,e,v,n,t,s)
-						{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-						n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-						if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-						n.queue=[];t=b.createElement(e);t.async=!0;
-						t.src=v;s=b.getElementsByTagName(e)[0];
-						s.parentNode.insertBefore(t,s)}(window, document,'script',
-						'https://connect.facebook.net/en_US/fbevents.js');
-						fbq('init', '" . $config['pixel_facebook'] . "');
-						fbq('track', 'Purchase', {
-							value: " . number_format((float)$valor_total, 2, '.', '') . ",
-							currency: 'BRL'
-						});
-						</script>";
-					}
-					# Define o pedido como pago
+					// Confirma o pagamento primeiro, de forma atômica (WHERE status=0
+					// dentro do próprio UPDATE, não só nesse if solto) — só quem
+					// efetivamente muda o status é que dispara os efeitos colaterais
+					// abaixo. Evita duplicar pixel/UTMify se o polling da tela de
+					// pagamento confirmar o mesmo pedido nesse mesmo instante.
 					date_default_timezone_set('America/Sao_Paulo');
 					$payment_date = date('Y-m-d H:i:s');
-					atualizaStatusPedido($conn, $pedido_id, $payment_date, $payment_type, $payment_id);
-					$tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
-					
-					if(!empty($tem_cota_premiada)) {
-						editaVencedorCampanha($conn, $id_pedido, $tem_cota_premiada);
-						// Marca as cotas premiadas como resgatadas
-						marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $tem_cota_premiada);
-					}
-					
-					if($tem_cota_premiada)
-						atualizaVencedorCampanha($conn, $campanha_id, $payment_date);
+					$confirmou_agora = atualizaStatusPedido($conn, $pedido_id, $payment_date, $payment_type, $payment_id);
 
-					$lastname = '';
-					# PIXEL AUTOMÁTICO
-					if (!empty($facebook_pixel_id) && !empty($facebook_access_token)) 
-						enviaEventoFacebook($conn, $facebook_pixel_id, $facebook_access_token, $pedido_id, $firstname, $lastname, $phone, $email, $valor_total);
+					if ($confirmou_agora) {
+						if ($config['habilitar_api_facebook'] == '1')
+						{
+							echo "
+							<script>
+							!function(f,b,e,v,n,t,s)
+							{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+							n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+							if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+							n.queue=[];t=b.createElement(e);t.async=!0;
+							t.src=v;s=b.getElementsByTagName(e)[0];
+							s.parentNode.insertBefore(t,s)}(window, document,'script',
+							'https://connect.facebook.net/en_US/fbevents.js');
+							fbq('init', '" . $config['pixel_facebook'] . "');
+							fbq('track', 'Purchase', {
+								value: " . number_format((float)$valor_total, 2, '.', '') . ",
+								currency: 'BRL'
+							});
+							</script>";
+						}
+						$tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
 
-					if($enable_utmfy)
-					{
-						enviaEventoUTMFY( $pedido_id, $payment_date, $firstname, $lastname, $phone, $email, $valor_total, $campanha_id, $quantidade, $utmfy_token);
+						if(!empty($tem_cota_premiada)) {
+							editaVencedorCampanha($conn, $id_pedido, $tem_cota_premiada);
+							// Marca as cotas premiadas como resgatadas
+							marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $tem_cota_premiada);
+						}
+
+						if($tem_cota_premiada)
+							atualizaVencedorCampanha($conn, $campanha_id, $payment_date);
+
+						$lastname = '';
+						# PIXEL AUTOMÁTICO
+						if (!empty($facebook_pixel_id) && !empty($facebook_access_token))
+							enviaEventoFacebook($conn, $facebook_pixel_id, $facebook_access_token, $pedido_id, $firstname, $lastname, $phone, $email, $valor_total);
+
+						if($enable_utmfy)
+						{
+							enviaEventoUTMFY( $pedido_id, $payment_date, $firstname, $lastname, $phone, $email, $valor_total, $campanha_id, $quantidade, $utmfy_token);
+						}
 					}
 				}
 			}
@@ -151,19 +159,23 @@
 					$valor_total = $pedido['valor_total'];
 					date_default_timezone_set('America/Sao_Paulo');
 					$payment_date = date('Y-m-d H:i:s');
-					atualizaStatusPedido($conn, $pedido_id, $payment_date, 'pix', $txid);
-					$tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
-					if(!empty($tem_cota_premiada)) {
-						editaVencedorCampanha($conn, $pedido_id, $tem_cota_premiada);
-						marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $tem_cota_premiada);
-					}
-					atualizaVencedorCampanha($conn, $campanha_id, $payment_date);
-					if($enable_utmfy) {
-						$firstname = $pedido['nome'];
-						$lastname = '';
-						$phone = $pedido['telefone'];
-						$email = $pedido['email'];
-						enviaEventoUTMFY( $pedido_id, $payment_date, $firstname, $lastname, $phone, $email, $valor_total, $campanha_id, $quantidade, $utmfy_token);
+					// Idem ao caminho do Mercado Pago: só segue com os efeitos
+					// colaterais se essa chamada foi quem realmente confirmou agora.
+					$confirmou_agora = atualizaStatusPedido($conn, $pedido_id, $payment_date, 'pix', $txid);
+					if ($confirmou_agora) {
+						$tem_cota_premiada = verificaSeTemCotaPremiada($conn, $campanha_id, $numeros_pedidos);
+						if(!empty($tem_cota_premiada)) {
+							editaVencedorCampanha($conn, $pedido_id, $tem_cota_premiada);
+							marcarCotasPremiadasComoResgatadas($conn, $campanha_id, $tem_cota_premiada);
+						}
+						atualizaVencedorCampanha($conn, $campanha_id, $payment_date);
+						if($enable_utmfy) {
+							$firstname = $pedido['nome'];
+							$lastname = '';
+							$phone = $pedido['telefone'];
+							$email = $pedido['email'];
+							enviaEventoUTMFY( $pedido_id, $payment_date, $firstname, $lastname, $phone, $email, $valor_total, $campanha_id, $quantidade, $utmfy_token);
+						}
 					}
 				}
 			}
@@ -179,6 +191,7 @@
 					$pedido = $res->fetch_assoc();
 					$pedido_id = (int)$pedido['id'];
 					$conn->query("UPDATE lista_pedidos SET status = 2 WHERE id = " . $pedido_id);
+					liberaNumerosReservados($conn, $pedido_id);
 				}
 			}
 		}
@@ -306,8 +319,12 @@
 	
 	function atualizaStatusPedido($conn, $pedido_id, $payment_date, $payment_type, $payment_id)
 	{
-		$sql_ol = "UPDATE lista_pedidos SET status = '1', data_atualizacao = '{$payment_date}', metodo_pagamento = '{$payment_type}', id_mp = '{$payment_id}' WHERE id = '{$pedido_id}'";
+		// AND status = 0: atômico — retorna se ESSA chamada foi quem confirmou
+		// o pedido (evita duplicar efeitos colaterais quando outro caminho de
+		// confirmação já tinha marcado como pago um instante antes).
+		$sql_ol = "UPDATE lista_pedidos SET status = '1', data_atualizacao = '{$payment_date}', metodo_pagamento = '{$payment_type}', id_mp = '{$payment_id}' WHERE id = '{$pedido_id}' AND status = 0";
 		$conn->query($sql_ol);
+		return $conn->affected_rows > 0;
 	}
 
 	function enviaEventoFacebook($conn, $facebook_pixel_id, $facebook_access_token, $pedido_id, $firstname, $lastname, $phone, $email, $valor_total)
@@ -339,6 +356,8 @@
 				'data' => $data,
 			]),
 			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_TIMEOUT => 15,
+			CURLOPT_CONNECTTIMEOUT => 5,
 			CURLOPT_HTTPHEADER => [
 				'Content-Type: application/json',
 			],
@@ -404,6 +423,8 @@ function enviaEventoUTMFY( $pedido_id, $payment_date, $firstname, $lastname, $ph
 		CURLOPT_POST => true,
 		CURLOPT_POSTFIELDS => json_encode($utmfy_data),
 		CURLOPT_RETURNTRANSFER => true,
+		CURLOPT_TIMEOUT => 15,
+		CURLOPT_CONNECTTIMEOUT => 5,
 		CURLOPT_HTTPHEADER => [
 			'Content-Type: application/json',
 			"x-api-token: $utmfy_token"

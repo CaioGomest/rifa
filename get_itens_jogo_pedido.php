@@ -26,6 +26,13 @@ if (!$pedido || intval($pedido['id']) !== $pedido_id) {
     echo json_encode(['error' => 'Token inválido']);
     exit;
 }
+// CORRIGIDO (2026-08-25): endpoint não checava se o pedido estava pago, ao
+// contrário dos outros endpoints de jogo (consumir/registrar) — vazava o saldo
+// de giros/raspadinhas de um pedido ainda pendente.
+if (intval($pedido['status']) !== 1) {
+    echo json_encode(['error' => 'Pedido não está pago']);
+    exit;
+}
 
 try {
     // Saldo SEMPRE dos contadores em 'jogos'

@@ -250,6 +250,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             tipoUsuarioSelect.addEventListener('change', toggleAfiliadoFields);
             toggleAfiliadoFields(); // Execute on page load
+
+            // Máscara de telefone (2026-08-25): campo não tinha nenhuma antes.
+            const campoTelefone = document.getElementById('telefone');
+            if (campoTelefone) {
+                campoTelefone.addEventListener('input', function (e) {
+                    let value = e.target.value.replace(/\D/g, '');
+                    value = value.replace(/(\d{2})(\d)/, '($1) $2');
+                    value = value.replace(/(\d{5})(\d)/, '$1-$2');
+                    e.target.value = value;
+                });
+            }
         });
     </script>
 </body>
